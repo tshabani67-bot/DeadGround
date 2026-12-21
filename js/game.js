@@ -195,7 +195,18 @@ function buildBox() {
   inter({ pos: BOX.pos = new THREE.Vector3(), r: 1.9, kind: 'box', text: () => BOX.state === 'ready' ? (WDEF[BOX.weapon].name + ' nehmen') : BOX.state === 'idle' ? 'Nachschubkiste – 950 G' : '', use: useBox });
 }
 const BOXPREV = {};
-function boxPrev(id) { if (!BOXPREV[id]) { const W = buildPreview(id, 'militaer', false); W.group.rotation.y = Math.PI / 2; W.group.scale.setScalar(1.4); const h = new THREE.Group(); h.add(W.group); flattenGroup(h); BOXPREV[id] = h; } return BOXPREV[id]; }
+function boxPrev(id) {
+  if (!BOXPREV[id]) {
+    const W = buildPreview(id, 'militaer', false); W.group.rotation.y = Math.PI / 2; const h = new THREE.Group(); h.add(W.group); flattenGroup(h);
+    // mittig über der Kiste, gut sichtbare Größe (ca. 1,1 m lang) und leichtes Leuchten
+    const bb = new THREE.Box3().setFromObject(h), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    const k = 1.1 / Math.max(sz.x, sz.y, sz.z, 0.01); for (const ch of h.children) ch.position.sub(c);
+    const o = new THREE.Group(); h.scale.setScalar(k); o.add(h);
+    h.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.emissive = new THREE.Color(0xffe0a0); m.material.emissiveIntensity = 0.22; m.castShadow = false; } });
+    BOXPREV[id] = o;
+  }
+  return BOXPREV[id];
+}
 function placeBox(i) {
   BOX.loc = i; const [x, z, ry] = BOX_LOCS[i]; const y = groundAt(x, z); BOX.grp.position.set(x, y, z); BOX.grp.rotation.y = ry; BOX.light.p.set(x, y + 1.4, z);
   const fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)); if (BOX.pos) BOX.pos.set(x, y + 0.7, z).addScaledVector(fwd, 0.6);

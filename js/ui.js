@@ -10,6 +10,7 @@ export function bindModules(m) { mod = m; }
 const CSS = `
 #ui{position:absolute;inset:0;pointer-events:none;z-index:6;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
 #ui *{box-sizing:border-box}
+#ui.panelOpen #hud{visibility:hidden}
 .scr{position:absolute;inset:0;display:none;pointer-events:auto}
 .scr.on{display:flex}
 .title{font-family:Impact,"Arial Black",sans-serif;letter-spacing:.06em;color:#e9e1cf;text-shadow:0 0 18px rgba(255,60,30,.35),0 3px 0 #2a0b06}
@@ -211,7 +212,8 @@ export function initUI() {
   document.getElementById('touch').addEventListener('touchstart', () => { const b = lastEdited(); if (b) { edSel = b; edShow(); } }, { passive: true });
   G.ui = { toast, goldPop, prompt, progress, round, roundEnd, boss, hurt, shieldFlash, flash, perks, levelUp, achievement, pause, gameOver, hud: showHud, zone };
   G.hitmarker = hitmarker;
-  addEventListener('blur', () => { if (G.state === 'play' && !P_down()) pause(true); });
+  // Am Handy nicht bei „blur“ pausieren: Wischgesten/Tipps am Bildschirmrand lösen das sonst aus. Pausiert wird nur, wenn die App wirklich verlassen wird.
+  addEventListener('blur', () => { if (G.state === 'play' && !P_down() && !G.isMobile && !I.touch) pause(true); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') pause(true); });
 }
 const P_down = () => false;
@@ -227,6 +229,7 @@ export function showScreen(s) {
   for (const id of ['load', 'menu', 'panel', 'pause', 'over', 'introUI']) $('#' + id).classList.toggle('on', id === s || (s === 'intro' && id === 'introUI'));
   if (s === 'menu') refreshMenu();
   document.getElementById('touch').classList.toggle('hide', s !== 'play');
+  ui.classList.toggle('panelOpen', s === 'panel'); // Einstellungen/Waffen: Spielanzeige ausblenden, damit nichts überlappt
 }
 function refreshMenu() {
   const s = G.save; $('#bCont').style.display = s.run ? '' : 'none'; if (s.run) $('#contInfo').textContent = 'Runde ' + s.run.round + ' · ' + s.run.gold + ' Gold';

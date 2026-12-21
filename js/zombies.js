@@ -194,10 +194,20 @@ function flowDir(x, z, out) {
   const l = Math.hypot(out.x, out.z); if (l < 1e-4) return false; out.x /= l; out.z /= l; return true;
 }
 
+// Freier Laufweg (Bodenhöhe, mit Körperbreite): auch niedrige Mauern, Fensterbänke und Sandsäcke blockieren.
+function walkLine(x0, z0, x1, z1, r) {
+  const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < 1e-3) return true;
+  const nx = -dz / L * r, nz = dx / L * r, n = Math.ceil(L / (GRID.cs * 0.5));
+  for (let s = 1; s <= n; s++) {
+    const t = s / n, x = x0 + dx * t, z = z0 + dz * t;
+    for (const o of [0, 1, -1]) { const c = cellIdx(x + nx * o, z + nz * o); if (c < 0 || solid[c]) return false; }
+  }
+  return true;
+}
 // ---------- Zombie ----------
 const TYPES = {
   normal: { kinds: ['soldat', 'infanterie', 'forscher', 'arbeiter', 'zivilist', 'verwundet', 'verfallen'], hp: 1, speedW: 1, scale: 1, dmg: 1 },
-  schnell: { kinds: ['schnell'], hp: 0.7, run: 5.4, scale: 0.95, dmg: 1, encircle: true },
+  schnell: { kinds: ['schnell'], hp: 0.7, fast: true, scale: 0.95, dmg: 1, encircle: true }, // etwas schneller als normale, nicht übertrieben
   schwer: { kinds: ['schwer'], hp: 3.2, walk: 1.25, run: 2.3, scale: 1.18, dmg: 2 },
   gepanzert: { kinds: ['gepanzert'], hp: 1.8, scale: 1.05, dmg: 1, armored: true },
   mutant: { kinds: ['mutant'], hp: 2.2, run: 4.4, scale: 1.12, dmg: 1, leap: true },
@@ -223,9 +233,9 @@ class Zombie {
     this.armored = !!T.armored; this.dmg = T.dmg; this.boss = null; this.weak = null;
     // Tempo je nach Runde
     const r = speedMode;
-    this.walkSpeed = (T.walk || rnd(0.75, 1.15)) * (r.slow ? 0.85 : 1);
-    this.runSpeed = T.run || rnd(3.2, 4.1);
-    this.running = T.run ? true : Math.random() < r.runChance;
+    this.walkSpeed = T.fast ? rnd(1.6, 1.9) : (T.walk || rnd(0.75, 1.15)) * (r.slow ? 0.85 : 1);
+    this.runSpeed = T.fast ? rnd(3.9, 4.3) : T.run || rnd(3.2, 4.1);
+    this.running = T.fast ? !r.slow : T.run ? true : Math.random() < r.runChance; // schnelle: in Runde 1–5 zügiges Gehen, danach Laufen
     this.sprintRun = type === 'schnell';
     this.armsUp = Math.random() < 0.65; this.limp = Math.random() < 0.3 ? rnd(0.3, 0.7) : 0;
     this.groanT = rnd(2, 8); this.circle = rnd(-1, 1); this.speedK = 0; this.leapCd = rnd(3, 6); this.leap = 0;
@@ -476,8 +486,11 @@ export function updateZombies(dt) {
     const yDiff = Math.abs(pp.y - z.pos.y);
     // Richtung bestimmen
     let mx = 0, mz = 0;
-    let direct = dP < 2.2 && yDiff < 1.5;
-    if (!direct && dP < 14 && yDiff < 1.2) { eyeP.set(z.pos.x, z.pos.y + 1.2, z.pos.z); los.set(toP.x, 0, toP.z); direct = rayGrid(eyeP, los, dP) >= dP - 0.3; }
+    // Direkt auf den Spieler zu nur, wenn der Weg am Boden frei ist – sonst dem Wegfeld um Hindernisse herum folgen
+    z.walkT = (z.walkT || 0) - dt;
+    if (z.walkT <= 0) { z.walkT = 0.15 + Math.random() * 0.1; z.walkOk = dP < 14 && walkLine(z.pos.x, z.pos.z, pp.x, pp.z, 0.28 * (z.scale || 1)); }
+    let direct = z.walkOk && dP < 2.2 && yDiff < 1.5;
+    if (!direct && z.walkOk && dP < 14 && yDiff < 1.2) { eyeP.set(z.pos.x, z.pos.y + 1.2, z.pos.z); los.set(toP.x, 0, toP.z); direct = rayGrid(eyeP, los, dP) >= dP - 0.3; }
     if (direct) { mx = toP.x; mz = toP.z; }
     else if (flowDir(z.pos.x, z.pos.z, fd)) { mx = fd.x; mz = fd.z; }
     else { mx = toP.x; mz = toP.z; }
@@ -511,7 +524,7 @@ export function updateZombies(dt) {
     if (z.attackT > 0) {
       z.attackT -= dt;
       if (!z.attackHit && z.attackT < z.attackDur * 0.5) { z.attackHit = true; if (dP < reach + 0.5 && yDiff < 1.6 && !P.down) { GAME.damagePlayer(z.dmg, z); G.sfx && G.sfx('zbite', z.pos, 0.9); } else G.sfx && G.sfx('swingz', z.pos, 0.4); }
-    } else if (dP < reach && z.attackCd <= 0 && yDiff < 1.6 && !P.down) { z.attackDur = z.boss ? 1.2 : z.running ? 0.75 : 0.95; z.attackT = z.attackDur; z.attackHit = false; z.attackCd = z.attackDur + rnd(0.2, 0.6); G.sfx && G.sfx('zattack', z.pos, 0.8); }
+    } else if (dP < reach && z.attackCd <= 0 && yDiff < 1.6 && !P.down && (z.walkOk || dP < 0.8)) { z.attackDur = z.boss ? 1.2 : z.running ? 0.75 : 0.95; z.attackT = z.attackDur; z.attackHit = false; z.attackCd = z.attackDur + rnd(0.2, 0.6); G.sfx && G.sfx('zattack', z.pos, 0.8); }
     // Boss-Fähigkeiten
     if (z.boss) bossAI(z, dt, dP, direct);
     // Stöhnen
