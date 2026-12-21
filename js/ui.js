@@ -154,12 +154,12 @@ input[type=range]{width:calc(26 * var(--vw));accent-color:#e0502a;height:28px}
 #rotHint{position:absolute;inset:0;display:none}
 `;
 
-const TIPS = ['Kopfschüsse machen 2,5-fachen Schaden.', 'Jeder Treffer bringt 10 Gold, jeder Kill 60 Gold.', 'Der Schutzschild lädt sich nur durch Kills wieder auf.', 'Drei Generatoren öffnen das Geheimlabor mit dem Verstärker.', 'Die Nachschubkiste gibt dir nie eine Waffe, die du schon trägst.', 'Ab Runde 10 erwachen die Bosse.', 'Schieß den Zombies in die Beine – sie kriechen dann.', 'Deine Gesundheit erholt sich nach einigen Sekunden ohne Treffer.'];
+const TIPS = ['Kopfschüsse machen 2,5-fachen Schaden.', 'Jeder Treffer bringt 10 Gold, jeder Kill 60 Gold.', 'Der Schutzschild lädt sich nur durch Kills wieder auf.', 'Drei Generatoren öffnen das Geheimlabor mit dem Verstärker.', 'Die Nachschubkiste gibt dir nie eine Waffe, die du schon trägst.', 'Schieß den Zombies in die Beine – sie kriechen dann.', 'Deine Gesundheit erholt sich nach einigen Sekunden ohne Treffer.'];
 
 export function initUI() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   ui.innerHTML = `
-  <div id="load" class="scr on"><div class="title">DEAD GROUND<span>ÜBERLEBE DIE NACHT</span></div><div class="bar"><i id="loadBar"></i></div><div id="loadTip"></div><div id="tapStart">TIPPE ZUM STARTEN</div><div id="loadErr"></div></div>
+  <div id="load" class="scr on"><div class="title">DEAD GROUND</div><div class="bar"><i id="loadBar"></i></div><div id="loadTip"></div><div id="tapStart">TIPPE ZUM STARTEN</div><div id="loadErr"></div></div>
   <div id="menu" class="scr"><div class="col"><div class="title">DEAD GROUND<small>ZOMBIE-ÜBERLEBEN</small></div>
     <button class="mb" id="bCont" style="display:none">Fortsetzen<small id="contInfo"></small></button>
     <button class="mb" id="bPlay">Spielen<small>Neues Spiel ab Runde 1</small></button>
@@ -328,7 +328,7 @@ function weapons(sel) {
 function info() {
   const { PERKS, LEVEL_UNLOCKS, ACHIEVEMENTS } = mod; const P = $('#panel');
   P.innerHTML = `<div class="panel"><h2>SPIELINFORMATIONEN</h2><div class="pbody info">
-  <h3>Ziel</h3><p>Überlebe endlose Runden gegen die Untoten. Runde 1–5 sind leichter, danach wird es von Runde zu Runde härter. Ab Runde 10 erwachen Bosse.</p>
+  <h3>Ziel</h3><p>Überlebe endlose Runden gegen die Untoten. Runde 1–5 sind leichter, danach wird es von Runde zu Runde härter.</p>
   <h3>Gold</h3><p>Jeder Treffer bringt <b>10 Gold</b> (einmal pro Zombie und Schuss), jeder Kill <b>60 Gold</b> zusätzlich. Gold wird nie verdoppelt. Damit öffnest du Türen, kaufst Waffen, Perks, die Nachschubkiste (950 G) und den Verstärker (5000 G).</p>
   <h3>Gesundheit</h3><p>Ohne Perk hältst du 3 Treffer aus. Nach ein paar Sekunden ohne Treffer erholst du dich. Schaden trifft immer zuerst den Schild, dann die Gesundheit.</p>
   <h3>Perks</h3>${Object.values(PERKS).map(p => `<p><b style="color:#${new THREE.Color(p.col).getHexString()}">${p.name}</b> – ${p.name === 'Wiederbelebung' ? 'ab 500' : p.price} G: ${p.desc}</p>`).join('')}<p>Es gibt kein Perk-Limit.</p>

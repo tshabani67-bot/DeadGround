@@ -191,8 +191,8 @@ function buildBox() {
   grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); BOX.beam.castShadow = false;
   flattenGroup(grp, [BOX.show, BOX.beam, BOX.lid]); G.scene.add(grp);
   BOX.light = { p: new THREE.Vector3(), color: new THREE.Color(0xffd890), int: 2.5, dist: 5, flick: 0, ph: 0, prio: 4 }; LAMPS.push(BOX.light);
-  placeBox(0);
-  inter({ pos: BOX.pos = new THREE.Vector3(), r: 1.9, kind: 'box', text: () => BOX.state === 'ready' ? (WDEF[BOX.weapon].name + ' nehmen') : BOX.state === 'idle' ? 'Nachschubkiste – 950 G' : '', use: useBox });
+  BOX.pos = new THREE.Vector3(); placeBox(0); // Bedienpunkt direkt vor der Kiste
+  inter({ pos: BOX.pos, r: 1.9, kind: 'box', text: () => BOX.state === 'ready' ? (WDEF[BOX.weapon].name + ' nehmen') : BOX.state === 'idle' ? 'Nachschubkiste – 950 G' : '', use: useBox });
 }
 const BOXPREV = {};
 function boxPrev(id) {
