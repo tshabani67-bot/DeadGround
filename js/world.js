@@ -11,6 +11,9 @@ export const floorY = new Float32Array(N);        // Bodenhöhe
 export const topY = new Float32Array(N).fill(99);  // Oberkante Hindernis (für Schüsse)
 export const zoneOf = new Uint8Array(N);          // Bereich
 export const ceilY = new Float32Array(N).fill(99); // Decke (für Regen/Innen)
+export const botY = new Float32Array(N).fill(-99); // Unterkante fester Wand (für Schüsse)
+export const capB = new Float32Array(N).fill(99);  // Sturz/Oberwand über Öffnungen: von capB bis capT dicht
+export const capT = new Float32Array(N).fill(-99);
 export const cellIdx = (x, z) => { const i = Math.floor((x - GRID.x0) / GRID.cs), j = Math.floor((z - GRID.z0) / GRID.cs); return (i < 0 || j < 0 || i >= GRID.w || j >= GRID.h) ? -1 : j * GRID.w + i; };
 export const cellCenter = (i, out) => { out.x = GRID.x0 + ((i % GRID.w) + 0.5) * GRID.cs; out.z = GRID.z0 + (((i / GRID.w) | 0) + 0.5) * GRID.cs; return out; };
 function forRect(x0, z0, x1, z1, fn) {
@@ -33,6 +36,16 @@ export function groundAt(x, z) {
 export function zoneAt(x, z) { const i = cellIdx(x, z); return i < 0 ? 0 : zoneOf[i]; }
 export function indoorAt(x, z) { const i = cellIdx(x, z); return i >= 0 && ceilY[i] < 90; }
 
+// niedrigste Decke/Sturz über Höhe y im Umkreis r
+export function headroom(x, z, r, y) {
+  let c = 99;
+  for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+    const k = cellIdx(x + a, z + b); if (k < 0) continue;
+    if (ceilY[k] < c && ceilY[k] > y + 0.3) c = ceilY[k];
+    if (capB[k] < c && capB[k] > y + 0.3 && capT[k] > y) c = capB[k];
+  }
+  return c;
+}
 // Kreis aus festen Zellen schieben
 export function collide(p, r) {
   for (let it = 0; it < 2; it++) {
@@ -66,10 +79,9 @@ export function rayGrid(o, dir, maxD, out) {
     if (tx < tz) { t = tx; tx += tdx; i += sx; axis = 0; } else { t = tz; tz += tdz; j += sz; axis = 1; }
     if (t > maxD) break;
     if (i < 0 || j < 0 || i >= GRID.w || j >= GRID.h) return t;
-    const k = j * GRID.w + i;
-    if (solid[k]) {
-      const y = o.y + dir.y * t;
-      if (y < topY[k] && y > floorY[k] - 0.5) { if (out) { out.axis = axis; out.sx = sx; out.sz = sz; out.k = k; } return t; }
+    const k = j * GRID.w + i, y = o.y + dir.y * t;
+    if ((solid[k] && y < topY[k] && y > botY[k]) || (y > capB[k] && y < capT[k]) || (ceilY[k] < 90 && o.y < ceilY[k] && y > ceilY[k])) {
+      if (out) { out.axis = axis; out.sx = sx; out.sz = sz; out.k = k; } return t;
     }
   }
   return Infinity;
@@ -129,7 +141,8 @@ function block(x0, z0, x1, z1, y0, y1, mat, tile = 2, opt = {}) {
   if (x0 > x1)[x0, x1] = [x1, x0]; if (z0 > z1)[z0, z1] = [z1, z0];
   const w = x1 - x0, d = z1 - z0, h = y1 - y0;
   if (!opt.noMesh) add(boxGeo(w, h, d, tile), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  if (!opt.noBlock) forRect(x0, z0, x1, z1, k => { solid[k] = 1; topY[k] = Math.max(y1, topY[k] === 99 ? -99 : topY[k]); });
+  if (!opt.noBlock) forRect(x0, z0, x1, z1, k => { const first = solid[k] !== 1 || topY[k] === 99; solid[k] = 1; topY[k] = Math.max(y1, first ? -99 : topY[k]); botY[k] = first ? y0 : Math.min(botY[k], y0); });
+  else if (!opt.noMesh && !opt.thru && w > 0.05 && d > 0.05 && h > 0.05) forRect(x0, z0, x1, z1, k => { capB[k] = Math.min(capB[k], y0); capT[k] = Math.max(capT[k], y1); });
 }
 function wall(x0, z0, x1, z1, h, mat, opt = {}) {
   // Wand entlang einer Achse mit Dicke t
@@ -332,7 +345,7 @@ export function blockBox(x0, z0, x1, z1, top, tag) {
   const list = []; forRect(x0, z0, x1, z1, k => { if (solid[k] === 0) { solid[k] = 1; topY[k] = top; list.push(k); } });
   if (tag) (BLOCKS[tag] = BLOCKS[tag] || []).push(...list);
 }
-export function unblock(tag) { for (const k of BLOCKS[tag] || []) { solid[k] = 0; topY[k] = floorY[k]; } BLOCKS[tag] = []; }
+export function unblock(tag) { for (const k of BLOCKS[tag] || []) { solid[k] = 0; topY[k] = floorY[k]; botY[k] = -99; } BLOCKS[tag] = []; }
 G.blockBox = blockBox; G.unblock = unblock;
 export function openDoor(d) {
   if (d.open) return; d.open = true; for (const k of d.cells) { solid[k] = 0; topY[k] = floorY[k]; }
@@ -363,7 +376,7 @@ export function buildWorld() {
   block(-21, 34, -18, 62, -0.5, 3.4, M.rock, 3); block(18, 34, 21, 62, -0.5, 3.4, M.rock, 3); block(-21, 62, 21, 65, -0.5, 3.4, M.rock, 3);
   wallH(-18, 34, 18, 34, 3.4, M.precast, [[-2, 2, 3.4]], { t: 0.6 });
   for (const x of [-17.6, 17.6]) for (let z = 36; z < 62; z += 2.2) add(new THREE.CylinderGeometry(0.09, 0.11, 3.2, 6), M.woodDark, x + (x < 0 ? 0.35 : -0.35), 1.5, z);
-  wall(-17.7, 34.5, -17.7, 61.5, 2.4, M.wood, { t: 0.08, noBlock: true }); wall(17.7, 34.5, 17.7, 61.5, 2.4, M.wood, { t: 0.08, noBlock: true });
+  wall(-17.7, 34.5, -17.7, 61.5, 2.4, M.wood, { t: 0.08, noBlock: true, thru: true }); wall(17.7, 34.5, 17.7, 61.5, 2.4, M.wood, { t: 0.08, noBlock: true, thru: true });
   sandbagRow(-12, 46, -5, 47.5, 3); sandbagRow(5, 44, 12, 42.5, 3); sandbagRow(-3, 58, 3, 58, 2);
   barbedWire(-16, 38, -6, 37); barbedWire(6, 37.5, 16, 38.5);
   SPOTS.start = new THREE.Vector3(0, 0, 55);
@@ -397,12 +410,12 @@ export function buildWorld() {
   const cr = [crater(-20, -25, 5, 1.4), crater(-40, -15, 4, 1.1), crater(-48, -45, 6, 1.6), crater(-8, -45, 4, 1.2), crater(-30, -52, 3.5, 1), crater(-55, -28, 3, 0.9)];
   const hField = (X, Z) => 0.35 * noise2(X * 0.08, Z * 0.08) + 0.12 * noise2(X * 0.4, Z * 0.4) + cr.reduce((s, f) => s + f(X, Z), 0);
   terrain(-62, -60, 8, -6, M.mud2, 3, hField, 3.5, 1);
-  block(-65, -62, -62, -4, -1, 4, M.rock, 3); block(-65, -63, 10, -60, -1, 4, M.rock, 3, { noBlock: true });
+  block(-65, -62, -62, -4, -1, 4, M.rock, 3); block(-65, -63, 10, -60, -1, 4, M.rock, 3, { noBlock: true, thru: true });
   wallH(-62, -60, 8, -60, 4, M.rock, [[-46, -40]], { t: 1.2, tile: 3 });
   wallH(8, -60, 8, -6, 4, M.precast, [[-32, -28]], { t: 0.6 });
   tankWreck(-24, -36, 0.7); tankWreck(-52, -12, -1.1);
   // Bunker-Stellung (Pillbox)
-  block(-36, -44, -28, -38, 0, 0.1, M.concreteF, 2, { noBlock: true });
+  block(-36, -44, -28, -38, 0, 0.1, M.concreteF, 2, { noBlock: true, thru: true });
   wallH(-36, -44, -28, -44, 2.6, M.concrete, [[-34, -30, 2.6, 1.3]], { t: 0.5 }); wallH(-36, -38, -28, -38, 2.6, M.concrete, [[-31, -29]], { t: 0.5 });
   wall(-36, -44, -36, -38, 2.6, M.concrete, { t: 0.5 }); wall(-28, -44, -28, -38, 2.6, M.concrete, { t: 0.5 });
   ceiling(-36.3, -44.3, -27.7, -37.7, 2.6, M.concrete, 2, 0.5);

@@ -354,6 +354,13 @@ export function preAim(dt) {
 // ---------- Schießen ----------
 const dir = new THREE.Vector3(), org = new THREE.Vector3(), endP = new THREE.Vector3(), nrm = new THREE.Vector3(), muzW = new THREE.Vector3();
 const gOut = {};
+const _los = new THREE.Vector3(), _lt = new THREE.Vector3();
+// freie Sicht zwischen Punkt p und Zombie (für Explosionen/Blitz)
+function losTo(p, z) {
+  const a = z.aimPoint ? z.aimPoint(_lt) : _lt.copy(z.pos).setY(z.pos.y + 1.2);
+  const d = _los.subVectors(a, p).length(); if (d < 0.6) return true; _los.divideScalar(d);
+  return rayGrid(p, _los, d) >= d - 0.35 && groundHit(p, _los, d) >= d - 0.35;
+}
 export function groundHit(o, d, maxD) {
   for (let t = 0.3; t < maxD; t += 0.35) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y < groundAt(x, z)) return t; const k = cellIdx(x, z); if (k >= 0 && ceilY[k] < 90 && y > ceilY[k] && o.y < ceilY[k]) return t; } return Infinity;
 }
@@ -382,7 +389,7 @@ function hitscan(w, d, spread, hitSet, tr) {
   if (pierce > 0) {
     stopD = maxD;
     if (maxD < range) {
-      endP.copy(org).addScaledVector(dir, maxD - 0.01);
+      endP.copy(org).addScaledVector(dir, maxD - 0.12);
       if (maxD === gD) nrm.set(0, endP.y > G.camera.position.y ? -1 : 1, 0); else if (gOut.axis === 0) nrm.set(-gOut.sx, 0, 0); else nrm.set(0, 0, -gOut.sz);
       const zone = G.zoneName; const kind = maxD === gD ? (endP.y < -3 || zone === 'Maschinenhalle' || zone === 'Kirche' ? 'concrete' : 'dirt') : (zone === 'Maschinenhalle' || zone === 'Tunnel' ? 'metal' : 'concrete');
       impact(endP, nrm, kind); G.sfx && Math.random() < 0.5 && G.sfx('ric', endP, 0.4);
@@ -393,7 +400,7 @@ function hitscan(w, d, spread, hitSet, tr) {
   if (tr) tracerLine(muzzleWorldPos(muzW), endP, w.up ? [0.8, 0.5, 1] : [1, 0.8, 0.45]);
 }
 function splash(p, r, dmg, hitSet, skip) {
-  for (const z of ZB.list) { if (!z.alive || z === skip) continue; const d = z.pos.distanceTo(p); if (d < r + 0.4) { const res = damageZombie(z, dmg * (1 - d / (r + 0.4) * 0.6), { part: 'body', dir: tmpV.subVectors(z.pos, p).normalize(), point: z.pos, weapon: 'explo', explo: true }); hitSet.add(z); if (res && res.killed) hitSet.killed = (hitSet.killed || 0) + 1; } }
+  for (const z of ZB.list) { if (!z.alive || z === skip) continue; const d = z.pos.distanceTo(p); if (d < r + 0.4 && losTo(p, z)) { const res = damageZombie(z, dmg * (1 - d / (r + 0.4) * 0.6), { part: 'body', dir: tmpV.subVectors(z.pos, p).normalize(), point: z.pos, weapon: 'explo', explo: true }); hitSet.add(z); if (res && res.killed) hitSet.killed = (hitSet.killed || 0) + 1; } }
 }
 // Raketen
 const rockets = [];
@@ -414,9 +421,9 @@ function updateRockets(dt) {
     FX.smoke.emit({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.2, 0.2), vy: rnd(0, 0.3), vz: rnd(-0.2, 0.2), life: rnd(0.8, 1.4), s0: 0.15, s1: rnd(0.7, 1.1), r: 0.5, g: 0.5, b: 0.52, a: 0.5, drag: 1 });
     FX.add.emit({ x: p.x, y: p.y, z: p.z, life: 0.08, s0: 0.35, s1: 0.1, r: 1, g: 0.7, b: 0.3 });
     if (hitD < step + 0.3 || r.t > 4) {
-      p.addScaledVector(rdir, Math.min(hitD, step)); const hs = new Set(); const rad = stat(r.w, 'radius');
+      p.addScaledVector(rdir, Math.max(0, Math.min(hitD, step) - 0.2)); const hs = new Set(); const rad = stat(r.w, 'radius');
       explosion(p, rad, r.w.up ? [1, 0.4, 0.9] : [1, 0.55, 0.2]); G.sfx && G.sfx('explosion', p, 1);
-      for (const z of ZB.list) { if (!z.alive) continue; const d = z.pos.distanceTo(p); if (d < rad + 0.5) { const res = damageZombie(z, stat(r.w, 'dmg') * (1 - Math.min(0.7, d / (rad + 0.5))), { part: 'body', dir: tmpV.subVectors(z.pos, p).normalize(), point: z.pos, weapon: 'rakete', explo: true }); hs.add(z); if (res && res.killed) hs.killed = (hs.killed || 0) + 1; } }
+      for (const z of ZB.list) { if (!z.alive) continue; const d = z.pos.distanceTo(p); if (d < rad + 0.5 && losTo(p, z)) { const res = damageZombie(z, stat(r.w, 'dmg') * (1 - Math.min(0.7, d / (rad + 0.5))), { part: 'body', dir: tmpV.subVectors(z.pos, p).normalize(), point: z.pos, weapon: 'rakete', explo: true }); hs.add(z); if (res && res.killed) hs.killed = (hs.killed || 0) + 1; } }
       GAME.onShotResult(hs); G.scene.remove(r.m); rockets.splice(i, 1); continue;
     }
     p.addScaledVector(r.v, dt); r.v.y -= dt * 0.6;
@@ -435,7 +442,7 @@ function fireChain(w) {
     const to = z.aimPoint(new THREE.Vector3()); bolt(from, to, 0.3, col, 0.45, 2); glowPuff(to, col, 0.8, 0.3);
     const res = damageZombie(z, dmg, { part: 'body', dir, point: to, weapon: 'blitz', shock: true }); hs.add(z); done.add(z); if (res && res.killed) hs.killed = (hs.killed || 0) + 1;
     from = to; let nb = null, bd = 8;
-    for (const o of ZB.list) { if (!o.alive || done.has(o)) continue; const d = o.pos.distanceTo(z.pos); if (d < bd) { bd = d; nb = o; } }
+    for (const o of ZB.list) { if (!o.alive || done.has(o)) continue; const d = o.pos.distanceTo(z.pos); if (d < bd && losTo(to, o)) { bd = d; nb = o; } }
     z = nb;
   }
   return hs;

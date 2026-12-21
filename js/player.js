@@ -1,6 +1,6 @@
 // Dead Ground – Spielerbewegung & Kamera
 import { THREE, G, clamp, lerp, damp } from './core.js';
-import { groundAt, collide, isSolid, cellIdx, ceilY } from './world.js';
+import { groundAt, collide, isSolid, headroom } from './world.js';
 import { I, isSprint } from './input.js';
 
 export const P = {
@@ -40,18 +40,25 @@ export function updatePlayer(dt, mods) {
   const acc = P.onGround ? 14 : 3;
   P.vel.x = damp(P.vel.x, want.x, acc, dt); P.vel.z = damp(P.vel.z, want.z, acc, dt);
   const ox = P.pos.x, oz = P.pos.z;
-  P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt;
-  collide(P.pos, P.r);
-  // Stufen: zu hohe Kante -> zurück
-  const gNew = groundAt(P.pos.x, P.pos.z);
-  if (P.onGround && gNew - P.pos.y > 0.65) { P.pos.x = ox; P.pos.z = oz; }
+  // in kleinen Schritten bewegen, damit man nie durch eine Wand rutscht
+  const mx = P.vel.x * dt, mz = P.vel.z * dt, nSt = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.08));
+  for (let s = 0; s < nSt; s++) {
+    const sx = P.pos.x, sz = P.pos.z;
+    P.pos.x += mx / nSt; P.pos.z += mz / nSt;
+    collide(P.pos, P.r);
+    // Stufen: zu hohe Kante -> zurück; Decke zu niedrig -> zurück
+    const gs = groundAt(P.pos.x, P.pos.z);
+    if ((P.onGround && gs - P.pos.y > 0.65) || headroom(P.pos.x, P.pos.z, P.r, Math.max(gs, P.pos.y)) < Math.max(gs, P.pos.y) + 1.7) { P.pos.x = sx; P.pos.z = sz; break; }
+  }
+  if (isSolid(P.pos.x, P.pos.z)) { P.pos.x = ox; P.pos.z = oz; }
   P.speed = Math.hypot(P.pos.x - ox, P.pos.z - oz) / Math.max(dt, 1e-4);
   // Springen / Schwerkraft
   if (I.jumpP && P.onGround && !P.down) { P.vy = 5.0; P.onGround = false; mods.onJump && mods.onJump(); }
   const g = groundAt(P.pos.x, P.pos.z);
   if (!P.onGround) {
     P.vy -= 15 * dt; P.pos.y += P.vy * dt;
-    const k = cellIdx(P.pos.x, P.pos.z); if (k >= 0 && P.pos.y + 1.8 > ceilY[k] && P.vy > 0) { P.vy = 0; }
+    const hc = headroom(P.pos.x, P.pos.z, P.r + 0.05, P.pos.y);
+    if (P.pos.y + 1.85 > hc) { P.pos.y = hc - 1.85; if (P.vy > 0) P.vy = 0; }
     if (P.pos.y <= g) { if (P.vy < -6) { P.landDip = Math.min(0.25, -P.vy * 0.02); mods.onLand && mods.onLand(-P.vy); } P.pos.y = g; P.vy = 0; P.onGround = true; }
   } else {
     if (g < P.pos.y - 0.45) { P.onGround = false; P.vy = 0; }
