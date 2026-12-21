@@ -435,15 +435,16 @@ function onDeath(z, info) {
   if (z.boss) {
     r.bossesKilled = (r.bossesKilled || 0) + 1; addXP(1000); achieve(z.boss.kind); G.ui.toast(z.boss.name + ' besiegt!', '#fc6', true); G.sfx('bossdown');
     if (z.boss.light) z.boss.light.off = true;
-    spawnPowerup('munition', z.pos); rewardCrate(z.pos);
+    r.bossDone = r.round; spawnPowerup('munition', z.pos); rewardCrate(z.pos); saveRun(); // Boss dieser Runde gilt als besiegt – auch nach Speichern & Weiterspielen
     setBossWeather(false); G.bossTint = 0; G.music && G.music('play');
   } else if (byPlayer && r.puCount < 4 && Math.random() < 0.025) { r.puCount++; spawnPowerup(pick(r.perks.schild ? ['munition', 'munition', 'atom', 'insta', 'schild'] : ['munition', 'munition', 'atom', 'insta']), z.pos); }
 }
 // Belohnung des Bosses: Kiste mit verstärkter Zufallswaffe
-function rewardCrate(p) {
-  const grp = new THREE.Group(); const W = buildPreview(pick(['sturm', 'mg', 'flinte', 'repetier']), 'gold', true); W.group.scale.setScalar(1.6); grp.add(W.group); flattenGroup(grp); grp.position.set(p.x, groundAt(p.x, p.z) + 1.2, p.z); G.scene.add(grp);
+function rewardCrate(p, wid) {
+  wid = wid || pick(['sturm', 'mg', 'flinte', 'repetier']); R().reward = { id: wid, x: p.x, z: p.z }; // offene Belohnung wird mitgespeichert
+  const grp = new THREE.Group(); const W = buildPreview(wid, 'gold', true); W.group.scale.setScalar(1.6); grp.add(W.group); flattenGroup(grp); grp.position.set(p.x, groundAt(p.x, p.z) + 1.2, p.z); G.scene.add(grp);
   const lamp = { p: grp.position, color: new THREE.Color(0xffc040), int: 4, dist: 6, flick: 0, ph: 0, prio: 60 }; LAMPS.push(lamp);
-  const it = inter({ pos: grp.position, r: 2, kind: 'reward', text: () => 'Boss-Belohnung: ' + WDEF[W.id].up + ' (Gold-Skin) nehmen', use: () => { giveWeapon(W.id, true); G.save.skin[W.id] = G.save.skin[W.id] || 'militaer'; G.scene.remove(grp); lamp.off = true; INTER.splice(INTER.indexOf(it), 1); G.sfx('buy'); } });
+  const it = inter({ pos: grp.position, r: 2, kind: 'reward', text: () => 'Boss-Belohnung: ' + WDEF[W.id].up + ' (Gold-Skin) nehmen', use: () => { delete R().reward; giveWeapon(W.id, true); G.save.skin[W.id] = G.save.skin[W.id] || 'militaer'; G.scene.remove(grp); lamp.off = true; INTER.splice(INTER.indexOf(it), 1); G.sfx('buy'); } });
   const spin = () => { grp.rotation.y += 0.02; }; DYN_G.push(spin);
   RESET_HOOKS.push(function h() { G.scene.remove(grp); lamp.off = true; const k = INTER.indexOf(it); if (k >= 0) INTER.splice(k, 1); const j = DYN_G.indexOf(spin); if (j >= 0) DYN_G.splice(j, 1); RESET_HOOKS.splice(RESET_HOOKS.indexOf(h), 1); });
 }
@@ -486,7 +487,7 @@ function pickType(r) {
 function startRound(n) {
   const r = R(); r.round = n; r.toSpawn = zCount(n); r.killed = 0; r.spawned = 0; r.spawnT = 2; r.puCount = 0; r.roundTotal = r.toSpawn;
   GAME.roundSpeedMul = n <= 5 ? 0.85 : 1 + Math.min(0.15, (n - 6) * 0.01);
-  const bk = bossFor(n); r.bossPending = bk;
+  const bk = r.bossDone === n ? null : bossFor(n); r.bossPending = bk;
   if (bk) { r.toSpawn = Math.round(r.toSpawn * 0.5); r.roundTotal = r.toSpawn + 1; }
   G.ui.round(n, !!bk); G.sfx(bk ? 'bossround' : 'roundstart');
   if (n >= 5) achieve('r5'); if (n >= 10) achieve('r10'); if (n >= 20) achieve('r20'); if (n >= 30) achieve('r30');
@@ -571,12 +572,12 @@ export function startRun(cont) {
   G.state = 'play'; G.ui.hud(true); G.ui.perks();
   invalidateFlow();
   setBossWeather(false); G.bossTint = 0;
-  if (saved) { r.round = Math.max(0, saved.round - 1); startRound(saved.round); } else startRound(1);
+  if (saved) { r.round = Math.max(0, saved.round - 1); startRound(saved.round); if (r.reward) rewardCrate(r.reward, r.reward.id); } else startRound(1);
   G.music && G.music('play');
 }
 export function saveRun() {
   const r = R(); if (!r) return;
-  G.save.run = { round: r.round, gold: r.gold, hp: r.maxHp, maxHp: r.maxHp, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, reviveBuys: r.reviveBuys || 0, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
+  G.save.run = { round: r.round, gold: r.gold, hp: r.maxHp, maxHp: r.maxHp, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, reviveBuys: r.reviveBuys || 0, bossDone: r.bossDone || 0, reward: r.reward ? { ...r.reward } : null, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
   persist(true);
 }
 export function endRunSave() { G.save.run = null; persist(true); }
