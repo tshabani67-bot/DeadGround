@@ -144,7 +144,7 @@ function press(b, down) {
   setBtnActive(b, down);
   switch (b) {
     case 'fire': case 'fire2': I.fire = down; if (down) I.fireP = true; break;
-    case 'ads': if (down) { I.ads = !I.ads; } break;
+    case 'ads': if (G.settings.adsMode === 'halten') I.ads = down; else if (down) I.ads = !I.ads; break;
     case 'jump': if (down) I.jumpP = true; break;
     case 'reload': if (down) I.reloadP = true; break;
     case 'switch': if (down) I.switchP = true; break;
@@ -158,7 +158,7 @@ hud.addEventListener('touchstart', onStart, { passive: false });
 hud.addEventListener('touchmove', onMove, { passive: false });
 hud.addEventListener('touchend', onEnd, { passive: false });
 hud.addEventListener('touchcancel', onEnd, { passive: false });
-export function releaseAll() { touches.clear(); joy = null; I.mx = I.my = 0; I.fire = false; I.interact = false; joyEl.style.display = 'none'; for (const d of BTN_DEFS) setBtnActive(d.id, false); }
+export function releaseAll() { touches.clear(); joy = null; I.mx = I.my = 0; I.fire = false; if (G.settings?.adsMode === 'halten') I.ads = false; I.interact = false; joyEl.style.display = 'none'; for (const d of BTN_DEFS) setBtnActive(d.id, false); }
 
 // Bearbeitungsmodus für das Tastenlayout
 export function setEditMode(on) { editMode = on; hud.classList.toggle('edit', on); if (!on) selectBtn(null); placeButtons(); }

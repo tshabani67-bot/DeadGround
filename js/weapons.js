@@ -514,11 +514,17 @@ export function updateWeapons(dt) {
   S.adsK = damp(S.adsK, canAds && I.ads ? 1 : 0, d.scope ? 9 : 12, dt); P.adsK = S.adsK;
   S.sprintK = damp(S.sprintK, P.sprinting && !S.reloading ? 1 : 0, 8, dt);
   const interval = 60 / stat(w, 'rpm');
-  const wantFire = (I.fire || I.fireP) && !busy && !P.down;
+  // Auto-Feuer beim Zielen (Touch): „ziel“ = schießt, sobald ein Zombie im Fadenkreuz ist; „immer“ = schießt durchgehend
+  let autoF = false; const af = G.settings.autoFire;
+  if (I.touch && af && af !== 'aus' && I.ads && S.adsK > 0.6 && !busy && !P.down) {
+    if (af === 'immer') autoF = true;
+    else { org.copy(G.camera.position); camDir(dir); const rg = stat(w, 'range'); const wd = rayGrid(org, dir, rg, gOut); autoF = raycastZombies(org, dir, Math.min(rg, wd)).length > 0; }
+  }
+  const wantFire = (I.fire || I.fireP || autoF) && !busy && !P.down;
   if (wantFire) { S.inspectT = 0; if (P.sprinting) P.sprintLock = 0.25; }
   if (wantFire && S.reloading && d.shell && w.mag > 0) S.reloading = false;
   if (wantFire && !S.reloading && S.fireCd <= 0 && S.sprintK < 0.35 && S.boltT <= 0 && S.pumpT <= 0) {
-    if (d.auto || !S.triggerHeld) {
+    if (d.auto || !S.triggerHeld || autoF) {
       if (w.mag > 0) { doFire(w); S.fireCd = interval; if (w.mag === 0 && w.res > 0) S.autoReload = interval + 0.1; }
       else { if (S.emptyClick <= 0) { G.sfx && G.sfx('empty'); S.emptyClick = 0.3; } if (w.res > 0) startReload(); }
     }

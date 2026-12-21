@@ -128,7 +128,7 @@ function start() {
 function applyVol(ramp = 0.1) {
   if (!A.ctx) return; const s = G.settings; const t = A.ctx.currentTime;
   A.master.gain.cancelScheduledValues(t); A.master.gain.setValueAtTime(A.master.gain.value, t); A.master.gain.linearRampToValueAtTime(A.muted ? 0 : s.master, t + ramp);
-  A.sfx.gain.value = s.sfxVol; A.music.gain.value = s.musicVol * 0.55; A.amb.gain.value = s.sfxVol * 0.8;
+  A.sfx.gain.value = s.sfxVol; A.music.gain.value = s.musicVol * 0.3; A.amb.gain.value = s.sfxVol * 0.8;
 }
 export const setVolumes = () => applyVol(0.05);
 function mkPanner() { const p = A.ctx.createPanner(); p.panningModel = G.settings.quality === 'niedrig' ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.maxDistance = 80; p.rolloffFactor = 1.2; return p; }

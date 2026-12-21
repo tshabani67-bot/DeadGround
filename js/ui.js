@@ -261,6 +261,8 @@ function settings(tab, from) {
       <div class="row"><label>Empfindlichkeit Zielfernrohr</label>${slider('scopeSens', 0.15, 1.2, 0.05, v => (+v).toFixed(2))}</div>
       <div class="row"><label>X-Achse umkehren</label>${seg('invertX', [[false, 'Nein'], [true, 'Ja']])}</div>
       <div class="row"><label>Y-Achse umkehren</label>${seg('invertY', [[false, 'Nein'], [true, 'Ja']])}</div>
+      <div class="row"><label>Zielen-Button</label>${seg('adsMode', [['tippen', 'Tippen (an/aus)'], ['halten', 'Gedrückt halten']])}</div>
+      <div class="row"><label>Auto-Feuer beim Zielen<div style="color:#998;font-size:.85em">„Bei Ziel“: schießt von selbst, sobald ein Zombie im Fadenkreuz ist</div></label>${seg('autoFire', [['aus', 'Aus'], ['ziel', 'Bei Ziel'], ['immer', 'Immer']])}</div>
       <div class="row"><label>Zielhilfe</label>${seg('aim', [['aus', 'Aus'], ['schwach', 'Schwach'], ['mittel', 'Mittel'], ['stark', 'Stark']])}</div>
       <div class="row"><label>Alle Buttons: Größe</label>${slider('btnScale', 0.6, 1.6, 0.05, pct)}</div>
       <div class="row"><label>Alle Buttons: Sichtbarkeit</label>${slider('btnAlpha', 0.2, 1, 0.05, pct)}</div>

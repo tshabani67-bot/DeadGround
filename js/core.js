@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS = {
   gyro: 'aus', // aus | zielen | immer
   gyroSens: 1.0, gyroAdsSens: 0.8, gyroScopeSens: 0.5, gyroInvX: false, gyroInvY: false,
   aim: 'mittel', // schwach | mittel | stark | aus
+  adsMode: 'tippen', // tippen = an/aus, halten = nur solange gedrückt
+  autoFire: 'ziel', // aus | ziel (schießt, wenn ein Zombie im Fadenkreuz ist) | immer (schießt, solange man zielt)
   musicVol: 0.7, sfxVol: 0.9, master: 1.0,
   btnScale: 1.0, btnAlpha: 0.75, layout: null,
   fov: 75, fpsMax: 60, showFps: false, vibration: true, shieldKills: 10,
