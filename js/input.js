@@ -1,5 +1,5 @@
 // Dead Ground – Eingabe: Touch (frei verschiebbare Tasten), Tastatur/Maus, Querformat-Drehung
-import { G, clamp, persist } from './core.js';
+import { THREE, G, clamp, persist } from './core.js';
 
 export const I = {
   mx: 0, my: 0, lookX: 0, lookY: 0, fire: false, ads: false, sprint: false,
@@ -199,30 +199,37 @@ export function pollKeys() {
 export function consume() { I.fireP = false; I.jumpP = I.reloadP = I.switchP = I.interactP = I.meleeP = I.pauseP = false; I.lookX = I.lookY = 0; I.gyroX = I.gyroY = 0; }
 
 // ---------- Gyroskop ----------
-// Drehrate (Grad/s) des Geräts wird zu Blickbewegung. Querformat: Gerätachse x zeigt nach oben (Gieren), y zur Seite (Nicken).
+// Die Lage des Handys im Raum steuert die Kamera: Handy drehen/neigen = in diese Richtung schauen.
+// Aus alpha/beta/gamma wird die Blickrichtung der Handy-Rückseite berechnet; deren Änderung dreht die Kamera.
 I.gyroX = 0; I.gyroY = 0; I.gyroLive = false; I.gyroState = 'aus';
-let gyroOn = false, gyroLast = 0;
-function onMotion(e) {
-  const r = e.rotationRate; if (!r || r.beta == null) return;
-  const now = performance.now(); const dt = gyroLast ? Math.min(0.1, (now - gyroLast) / 1000) : 0; gyroLast = now;
+let gyroOn = false, gLastYaw = null, gLastPitch = 0;
+const _ge = new THREE.Euler(), _gq = new THREE.Quaternion(), _gq0 = new THREE.Quaternion(), _gq1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), _gz = new THREE.Vector3(0, 0, 1), _gf = new THREE.Vector3();
+function onOrient(e) {
+  if (e.alpha == null || e.beta == null || e.gamma == null) return;
   I.gyroLive = true; if (I.gyroState !== 'an') I.gyroState = 'an';
-  if (G.state !== 'play' || !dt) return;
-  const ang = I.rotated ? 90 : (screen.orientation?.angle ?? window.orientation ?? 90);
-  const sg = (ang === -90 || ang === 270) ? -1 : 1;
-  const dz = v => Math.abs(v) < 1.2 ? 0 : v - Math.sign(v) * 1.2; // Totzone gegen Zittern
-  const k = Math.PI / 180 * dt;
-  I.gyroX += dz(r.beta) * sg * k; I.gyroY += -dz(r.gamma) * sg * k; // +gyroX = nach links drehen, +gyroY = nach oben
+  const D = Math.PI / 180;
+  const orient = (I.rotated ? 90 : (typeof window.orientation === 'number' ? window.orientation : (screen.orientation?.angle ?? 0))) * D;
+  _ge.set(e.beta * D, e.alpha * D, -e.gamma * D, 'YXZ'); _gq.setFromEuler(_ge); _gq.multiply(_gq1); _gq.multiply(_gq0.setFromAxisAngle(_gz, -orient));
+  _gf.set(0, 0, -1).applyQuaternion(_gq);
+  const pitch = Math.asin(clamp(_gf.y, -1, 1)), yaw = Math.atan2(-_gf.x, -_gf.z);
+  if (G.state !== 'play' || gLastYaw === null) { gLastYaw = yaw; gLastPitch = pitch; return; }
+  let dy = yaw - gLastYaw; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+  const dp = pitch - gLastPitch; gLastYaw = yaw; gLastPitch = pitch;
+  if (Math.abs(_gf.y) > 0.96) dy = 0; // fast senkrecht: Seitwärtsdrehung ist dort ungenau
+  if (Math.abs(dy) > 0.6 || Math.abs(dp) > 0.6) return; // Sprünge (z. B. beim Drehen des Bildschirms) ignorieren
+  I.gyroX += dy; I.gyroY += dp; // +gyroX = nach links, +gyroY = nach oben
 }
 // Muss aus einem Tipp/Klick aufgerufen werden (iOS fragt dann nach Erlaubnis).
 export async function enableGyro() {
   if (gyroOn) return I.gyroState;
   try {
-    if (typeof DeviceMotionEvent === 'undefined') { I.gyroState = 'fehlt'; return I.gyroState; }
-    if (typeof DeviceMotionEvent.requestPermission === 'function') {
-      const p = await DeviceMotionEvent.requestPermission();
+    if (typeof DeviceOrientationEvent === 'undefined') { I.gyroState = 'fehlt'; return I.gyroState; }
+    const ask = DeviceOrientationEvent.requestPermission || (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission);
+    if (typeof ask === 'function') {
+      const p = await ask.call(DeviceOrientationEvent.requestPermission ? DeviceOrientationEvent : DeviceMotionEvent);
       if (p !== 'granted') { I.gyroState = 'verweigert'; return I.gyroState; }
     }
-    addEventListener('devicemotion', onMotion); gyroOn = true; I.gyroState = 'wartet';
+    addEventListener('deviceorientation', onOrient); gyroOn = true; I.gyroState = 'wartet';
     setTimeout(() => { if (!I.gyroLive) I.gyroState = G.isMobile ? 'blockiert' : 'fehlt'; }, 1500);
   } catch (e) { I.gyroState = 'blockiert'; }
   return I.gyroState;

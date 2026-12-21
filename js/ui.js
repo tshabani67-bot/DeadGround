@@ -269,14 +269,14 @@ function settings(tab, from) {
       <div class="row"><label>Vibration</label>${seg('vibration', [[true, 'An'], [false, 'Aus']])}</div>
       <div class="row"><label>Schild voll nach Kills</label>${slider('shieldKills', 5, 20, 1)}</div>
 `,
-    gyro: `<div class="row"><label>Gyroskop</label>${seg('gyro', [['aus', 'Aus'], ['zielen', 'Beim Zielen'], ['immer', 'Immer']])}</div>
+    gyro: `<div class="row"><label>Gyroskop</label>${seg('gyro', [['aus', 'Aus'], ['zielen', 'Nur beim Zielen'], ['immer', 'Immer']])}</div>
       <div class="row" style="border:none"><label>Status</label><span class="v" id="gyroSt" style="min-width:0">${gyroText()}</span></div>
       <div class="row"><label>Gyro-Empfindlichkeit</label>${slider('gyroSens', 0.2, 3, 0.05, v => (+v).toFixed(2))}</div>
       <div class="row"><label>Gyro beim Zielen</label>${slider('gyroAdsSens', 0.2, 2, 0.05, v => (+v).toFixed(2))}</div>
       <div class="row"><label>Gyro Zielfernrohr</label>${slider('gyroScopeSens', 0.1, 1.5, 0.05, v => (+v).toFixed(2))}</div>
       <div class="row"><label>Horizontal umkehren</label>${seg('gyroInvX', [[false, 'Nein'], [true, 'Ja']])}</div>
       <div class="row"><label>Vertikal umkehren</label>${seg('gyroInvY', [[false, 'Nein'], [true, 'Ja']])}</div>
-      <div class="row" style="color:#998;font-size:.85em;border:none">Neige und drehe das Handy, um zu zielen. „Beim Zielen“ nutzt das Gyroskop nur, solange du zielst – so wie in Mobile-Shootern üblich. Wischen funktioniert weiterhin.</div>`,
+      <div class="row" style="color:#998;font-size:.85em;border:none">„Immer“: Die Kamera folgt dem Handy in alle Richtungen – Handy nach links/rechts drehen oder nach oben/unten neigen, und du schaust dorthin. „Nur beim Zielen“: so nur, solange du zielst. Wischen funktioniert zusätzlich weiter. Mit der Empfindlichkeit über 1 drehst du dich weiter, als du das Handy drehst.</div>`,
     audio: `<div class="row"><label>Gesamtlautstärke</label>${slider('master', 0, 1, 0.05, pct)}</div><div class="row"><label>Musik</label>${slider('musicVol', 0, 1, 0.05, pct)}</div><div class="row"><label>Effekte</label>${slider('sfxVol', 0, 1, 0.05, pct)}</div>`,
   };
   P.innerHTML = `<div class="panel"><h2>EINSTELLUNGEN</h2><div class="tabs">${['grafik', 'steuerung', 'gyro', 'audio'].map(t => `<button class="tab ${t === tab ? 'on' : ''}" data-t="${t}">${{ grafik: 'Grafik', steuerung: 'Steuerung', gyro: 'Gyro', audio: 'Audio' }[t]}</button>`).join('')}</div><div class="pbody">${body[tab]}</div><div class="pfoot"><button class="btn alt" id="sDef">Standard</button><button class="btn" id="sBack">Zurück</button></div></div>`;
@@ -328,7 +328,7 @@ function info() {
   <h3>Ziel</h3><p>Überlebe endlose Runden gegen die Untoten. Runde 1–5 sind leichter, danach wird es von Runde zu Runde härter. Ab Runde 10 erwachen Bosse.</p>
   <h3>Gold</h3><p>Jeder Treffer bringt <b>10 Gold</b> (einmal pro Zombie und Schuss), jeder Kill <b>60 Gold</b> zusätzlich. Gold wird nie verdoppelt. Damit öffnest du Türen, kaufst Waffen, Perks, die Nachschubkiste (950 G) und den Verstärker (5000 G).</p>
   <h3>Gesundheit</h3><p>Ohne Perk hältst du 3 Treffer aus. Nach ein paar Sekunden ohne Treffer erholst du dich. Schaden trifft immer zuerst den Schild, dann die Gesundheit.</p>
-  <h3>Perks</h3>${Object.values(PERKS).map(p => `<p><b style="color:#${new THREE.Color(p.col).getHexString()}">${p.name}</b> – ${p.price} G: ${p.desc}</p>`).join('')}<p>Es gibt kein Perk-Limit.</p>
+  <h3>Perks</h3>${Object.values(PERKS).map(p => `<p><b style="color:#${new THREE.Color(p.col).getHexString()}">${p.name}</b> – ${p.name === 'Wiederbelebung' ? 'ab 500' : p.price} G: ${p.desc}</p>`).join('')}<p>Es gibt kein Perk-Limit.</p>
   <h3>Strom & Geheimlabor</h3><p>Starte die drei Generatoren in Kaserne, Schlachtfeld und Kirche (Aktion gedrückt halten). Dann öffnet sich die Tresortür im Bunker: dort warten der Verstärker und die Werkbank des Blitzwerfers.</p>
   <h3>Steuerung (Touch)</h3><p>Links: Joystick (zweimal tippen oder ganz nach vorne = Sprinten). Rechts wischen: Umsehen. Feuer-Taste gedrückt halten und wischen = schießen und zielen gleichzeitig. Alle Tasten lassen sich unter Einstellungen → Steuerung verschieben, vergrößern und ausblenden.</p>
   <h3>Steuerung (Tastatur)</h3><p>WASD Laufen · Maus Umsehen · Linksklick Feuer · Rechtsklick Zielen · Shift Sprint · Leertaste Springen · R Nachladen · Q Wechseln · E Aktion · V Messer · Esc Pause</p>

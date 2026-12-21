@@ -11,11 +11,14 @@ import { W as WEATHER, setBossWeather } from './weather.js';
 
 export const PERKS = {
   leben: { name: 'Lebensverstärkung', price: 2500, col: 0xff3030, desc: 'Du hältst 7 statt 3 Treffer aus.' },
-  revive: { name: 'Wiederbelebung', price: 500, col: 0x40a0ff, desc: 'Steh nach dem Niederschlag von selbst wieder auf. Wird dabei verbraucht.' },
+  revive: { name: 'Wiederbelebung', price: 500, col: 0x40a0ff, desc: 'Steh nach dem Niederschlag von selbst wieder auf. Wird dabei verbraucht und kann neu gekauft werden: 500, 1500, 2500, 3250, danach immer 5000 G.' },
   tempo: { name: 'Schnelleres Laufen', price: 2500, col: 0xffd030, desc: 'Schneller laufen und länger sprinten.' },
   doppel: { name: 'Doppelschuss', price: 2500, col: 0xff8a20, desc: 'Jeder Schuss feuert 2 Projektile.' },
   schild: { name: 'Schutzschild', price: 5000, col: 0x40ff90, desc: 'Schild mit 3 Punkten (rot/gelb/grün). Lädt nur durch Kills auf.' },
 };
+// Wiederbelebung wird pro Kauf teurer: 500, 1500, 2500, 3250, danach immer 5000
+const REVIVE_PRICES = [500, 1500, 2500, 3250, 5000];
+export function perkPrice(id) { if (id !== 'revive') return PERKS[id].price; const n = (GAME.run && GAME.run.reviveBuys) || 0; return REVIVE_PRICES[Math.min(n, REVIVE_PRICES.length - 1)]; }
 export const GAME = {
   run: null, instaKill: false, roundSpeedMul: 1,
   onShotResult, onDeath, damagePlayer, bossSummon,
@@ -71,11 +74,14 @@ function buildPerkMachine(id) {
   add(new THREE.Mesh(boxGeo(1.18, 0.12, 0.82, 1), trim), 0, 2.06, 0); add(new THREE.Mesh(boxGeo(1.18, 0.1, 0.82, 1), trim), 0, 0.05, 0);
   // Schild oben (leuchtend)
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  const drawSign = price => {
   g.fillStyle = '#0b0a09'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#' + col.getHexString(); g.lineWidth = 8; g.strokeRect(10, 10, 492, 236);
   g.save(); g.translate(20, 40); perkIcon(id, g, 176, '#' + col.getHexString()); g.restore();
   g.fillStyle = '#f4ecd8'; g.font = 'bold 40px Georgia, serif'; const words = D.name.split(/(?=verstärkung|belebung|Laufen|schuss|schild)/i);
   let yy = 95; for (const w0 of (D.name.length > 14 ? [D.name.slice(0, Math.ceil(D.name.length / 2)), D.name.slice(Math.ceil(D.name.length / 2))] : [D.name])) { g.fillText(w0.replace(/^\s+/, ''), 210, yy); yy += 46; }
-  g.fillStyle = '#' + col.getHexString(); g.font = 'bold 44px monospace'; g.fillText(D.price + ' G', 210, 210);
+  g.fillStyle = '#' + col.getHexString(); g.font = 'bold 44px monospace'; g.fillText(price + ' G', 210, 210);
+  };
+  drawSign(D.price);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const signM = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 1.3, roughness: 0.4 });
   const sign = add(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.53, 0.06), [trim, trim, trim, trim, signM, trim]), 0, 1.62, 0.38);
@@ -92,18 +98,20 @@ function buildPerkMachine(id) {
   const lamp = { p: new THREE.Vector3(x, y + 1.7, z).addScaledVector(fwd, 0.9), color: col.clone(), int: 3.5, dist: 6, flick: 0.04, ph: rnd(TAU), prio: 5 }; LAMPS.push(lamp);
   // Kollision
   G.blockBox && G.blockBox(x - 0.62, z - 0.62, x + 0.62, z + 0.62, y + 2.1);
-  const m = { id, grp, signM, lamp, fwd, pos: new THREE.Vector3(x, y + 1, z).addScaledVector(fwd, 0.8), bottleM };
+  const m = { id, grp, signM, lamp, fwd, pos: new THREE.Vector3(x, y + 1, z).addScaledVector(fwd, 0.8), bottleM, shown: D.price, setPrice: p => { if (m.shown === p) return; m.shown = p; drawSign(p); tex.needsUpdate = true; } };
   machines[id] = m;
   inter({
-    pos: m.pos, r: 1.6, kind: 'perk', text: () => { const r = R(); if (r.perks[id]) return D.name + ' – bereits gekauft'; return D.name + ' kaufen – ' + D.price + ' G'; },
+    pos: m.pos, r: 1.6, kind: 'perk', text: () => { const r = R(); if (r.perks[id]) return D.name + ' – bereits gekauft'; return D.name + ' kaufen – ' + perkPrice(id) + ' G'; },
     use: () => buyPerk(id),
   });
 }
 function buyPerk(id) {
   const r = R(), D = PERKS[id]; const m = machines[id];
   if (r.perks[id]) { G.sfx('deny'); G.ui.toast('Bereits gekauft'); return; }
-  if (r.gold < D.price) { G.sfx('deny'); G.ui.toast('Nicht genug Gold'); m.signM.emissiveIntensity = 0.2; setTimeout(() => m.signM.emissiveIntensity = 1.3, 250); return; }
-  r.gold -= D.price; r.perks[id] = true; G.sfx('buy'); G.sfx('perkjingle'); G.ui.goldPop(-D.price);
+  const price = perkPrice(id);
+  if (r.gold < price) { G.sfx('deny'); G.ui.toast('Nicht genug Gold'); m.signM.emissiveIntensity = 0.2; setTimeout(() => m.signM.emissiveIntensity = 1.3, 250); return; }
+  r.gold -= price; r.perks[id] = true; G.sfx('buy'); G.sfx('perkjingle'); G.ui.goldPop(-price);
+  if (id === 'revive') { r.reviveBuys = (r.reviveBuys || 0) + 1; updatePerkSigns(); }
   m.flash = 1; drink(D.col);
   if (id === 'leben') { r.maxHp = 7; r.hp = 7; }
   if (id === 'schild') { r.shield = 3; r.shieldKills = 0; }
@@ -111,12 +119,13 @@ function buyPerk(id) {
   if (Object.keys(PERKS).every(k => r.perks[k])) achieve('alleperks');
   G.ui.perks();
 }
+export function updatePerkSigns() { for (const k in machines) machines[k].setPrice && machines[k].setPrice(perkPrice(k)); }
 // Trink-Animation in der Ansicht
 let bottle = null;
 function drink(col) {
   if (!bottle) {
     const bg = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.05, 0.02], [0.05, 0.16], [0.022, 0.21], [0.018, 0.26], [0.02, 0.27], [0, 0.27]].map(p => new THREE.Vector2(p[0], p[1])), 16);
-    bottle = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ roughness: 0.1, transparent: true, opacity: 0.9, emissiveIntensity: 0.8 })); bottle.frustumCulled = false; G.vmScene.add(bottle);
+    bottle = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ roughness: 0.1, transparent: true, opacity: 0.9, emissiveIntensity: 0.8 })); bottle.frustumCulled = false; bottle.scale.setScalar(0.82); G.vmScene.add(bottle);
   }
   bottle.material.color.set(col); bottle.material.emissive = new THREE.Color(col); G.drinkT = 1.6; bottle.visible = true;
 }
@@ -124,7 +133,9 @@ function updateDrink(dt) {
   if (!bottle) return;
   if (G.drinkT > 0) {
     G.drinkT -= dt; const k = 1 - G.drinkT / 1.6; const up = Math.sin(clamp(k, 0, 1) * Math.PI);
-    bottle.position.set(0.03, -0.35 + up * 0.25, -0.32); bottle.rotation.set(-0.3 - smooth01((k - 0.25) / 0.4) * 1.9 * (k < 0.8 ? 1 : 1 - (k - 0.8) * 5), 0, 0.1);
+    const tip = smooth01((k - 0.22) / 0.33) * (k < 0.8 ? 1 : Math.max(0, 1 - (k - 0.8) * 5));
+    // Flasche hoch zum Mund: Hals zeigt zur Kamera, Boden kippt nach oben weg
+    bottle.position.set(0.1 - tip * 0.04, -0.4 + up * 0.22 + tip * 0.12, -0.42 + tip * 0.06); bottle.rotation.set(0.15 + tip * 0.55, 0, -0.1 + tip * 2.05);
     G.drinkK = up; if (k > 0.35 && k < 0.42 && !G.drinkSnd) { G.drinkSnd = true; G.sfx('drink'); }
     if (G.drinkT <= 0) { bottle.visible = false; G.drinkK = 0; G.drinkSnd = false; G.sfx('burp', null, 0.4); }
   }
@@ -537,6 +548,7 @@ export function startRun(cont) {
   GAME.run = saved ? { ...freshRun(), ...JSON.parse(JSON.stringify(saved)) } : freshRun();
   const r = GAME.run; r.invuln = 2; r.breakT = 0; r.lastHit = 99;
   if (r.maxHp !== 7 && r.perks.leben) r.maxHp = 7;
+  updatePerkSigns();
   // Türen/Generatoren des Spielstands wiederherstellen
   for (const id of r.doors) { const d = DOORS.find(x => x.id === id); if (d && !d.open) { openDoor(d); d.anim = 1; d.obj.visible = false; } }
   for (const g of GENS) if (r.gens.includes(g.id) && !g.on) genOn(g, true);
@@ -553,7 +565,7 @@ export function startRun(cont) {
 }
 export function saveRun() {
   const r = R(); if (!r) return;
-  G.save.run = { round: r.round, gold: r.gold, hp: r.maxHp, maxHp: r.maxHp, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
+  G.save.run = { round: r.round, gold: r.gold, hp: r.maxHp, maxHp: r.maxHp, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, reviveBuys: r.reviveBuys || 0, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
   persist(true);
 }
 export function endRunSave() { G.save.run = null; persist(true); }
@@ -608,4 +620,4 @@ function gameOver() {
 }
 export function quitRun(save) { if (save && R() && !P.down) saveRun(); GAME.run = null; clearZombies(); G.music && G.music('menu'); }
 // Test-/Debug-Zugriff
-export const DBG = { spawnPowerup, machines, BOX, GENS, UPG, INTER, damagePlayer: (n, s) => damagePlayer(n, s), startRound: n => startRound(n), collectPU: k => collectPU(k), addXP: n => addXP(n) };
+export const DBG = { spawnPowerup, buyPerk, machines, BOX, GENS, UPG, INTER, damagePlayer: (n, s) => damagePlayer(n, s), startRound: n => startRound(n), collectPU: k => collectPU(k), addXP: n => addXP(n) };
