@@ -5,7 +5,7 @@ import { buildWorld, updateWorld, LAMPS, groundAt, SPOTS } from './world.js';
 import { I, layoutRoot, buildButtons, placeButtons, pollKeys, consume } from './input.js';
 import { P, updatePlayer, applyCamera, resetPlayer } from './player.js';
 import { initWeather, updateWeather } from './weather.js';
-import { initGame, updateGame, gameMods, startRun, quitRun, xpNeed, PERKS, LEVEL_UNLOCKS, ACHIEVEMENTS, GAME, perkIconURL } from './game.js';
+import { initGame, updateGame, gameMods, startRun, quitRun, saveRun, xpNeed, PERKS, LEVEL_UNLOCKS, ACHIEVEMENTS, GAME, perkIconURL } from './game.js';
 import { initUI, updateUI, showScreen, loadProgress, bindModules } from './ui.js';
 import { initAudio, updateAudio, setVolumes } from './audio.js';
 import { initIntro, updateIntro, playIntro, skipIntro, menuCam } from './intro.js';
@@ -164,7 +164,7 @@ function renderPreview() {
 // ---------- Laden ----------
 async function boot() {
   initUI();
-  bindModules({ playIntro, skipIntro, menuCam, startRun, quitRun, xpNeed, PERKS, LEVEL_UNLOCKS, ACHIEVEMENTS, GAME, perkIconURL, WDEF, SKINS, clearVMCache, WS, setVolumes });
+  bindModules({ playIntro, skipIntro, menuCam, startRun, quitRun, saveRun, xpNeed, PERKS, LEVEL_UNLOCKS, ACHIEVEMENTS, GAME, perkIconURL, WDEF, SKINS, clearVMCache, WS, setVolumes });
   buildButtons();
   applyQuality();
   initAudio();

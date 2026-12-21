@@ -154,12 +154,12 @@ input[type=range]{width:calc(26 * var(--vw));accent-color:#e0502a;height:28px}
 #rotHint{position:absolute;inset:0;display:none}
 `;
 
-const TIPS = ['Kopfschüsse machen 2,5-fachen Schaden.', 'Jeder Treffer bringt 10 Gold, jeder Kill 60 Gold.', 'Der Schutzschild lädt sich nur durch Kills wieder auf.', 'Drei Generatoren öffnen das Geheimlabor mit dem Verstärker.', 'Die Nachschubkiste gibt dir nie eine Waffe, die du schon trägst.', 'Schieß den Zombies in die Beine – sie kriechen dann.', 'Deine Gesundheit erholt sich nach einigen Sekunden ohne Treffer.'];
+
 
 export function initUI() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   ui.innerHTML = `
-  <div id="load" class="scr on"><div class="title">DEAD GROUND</div><div class="bar"><i id="loadBar"></i></div><div id="loadTip"></div><div id="tapStart">TIPPE ZUM STARTEN</div><div id="loadErr"></div></div>
+  <div id="load" class="scr on"><div class="title">DEAD GROUND</div><div class="bar"><i id="loadBar"></i></div><div id="tapStart">TIPPE ZUM STARTEN</div><div id="loadErr"></div></div>
   <div id="menu" class="scr"><div class="col"><div class="title">DEAD GROUND<small>ZOMBIE-ÜBERLEBEN</small></div>
     <button class="mb" id="bCont" style="display:none">Fortsetzen<small id="contInfo"></small></button>
     <button class="mb" id="bPlay">Spielen<small>Neues Spiel ab Runde 1</small></button>
@@ -182,7 +182,6 @@ export function initUI() {
   <div id="over" class="scr"><div class="title">DU BIST GEFALLEN</div><div class="stats" id="overStats"></div><div style="display:flex;gap:calc(2 * var(--vw))"><button class="btn" id="oAgain">Nochmal</button><button class="btn alt" id="oMenu">Hauptmenü</button></div></div>
   <div id="introUI" class="scr"><div class="letter t"></div><div class="letter b"></div><div id="introBlack"></div><div id="introTxt"></div><button class="btn alt" id="skip">Überspringen ›</button></div>
   <div id="editBar"><span id="edSel">Button antippen &amp; ziehen</span><span class="grp ed1">Größe<button class="btn alt" id="edMinus">−</button><b id="edSz">–</b><button class="btn alt" id="edPlus">+</button></span><span class="grp ed1">Sichtbar<button class="btn alt" id="edAm">−</button><b id="edAl">–</b><button class="btn alt" id="edAp">+</button></span><span class="grp ed1"><button class="btn alt" id="edHide">Ein/Aus</button><button class="btn alt" id="edOne">Standard</button></span><span class="grp"><button class="btn alt" id="edReset">Alle zurücksetzen</button><button class="btn" id="edDone">Fertig</button></span></div>`;
-  $('#loadTip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
   const tap = (el, fn) => { el.addEventListener('click', e => { e.stopPropagation(); G.sfx && G.sfx('tick', null, 0.5); fn(e); }); };
   tap($('#bPlay'), () => {
     const b = $('#bPlay');
@@ -214,7 +213,8 @@ export function initUI() {
   G.hitmarker = hitmarker;
   // Am Handy nicht bei „blur“ pausieren: Wischgesten/Tipps am Bildschirmrand lösen das sonst aus. Pausiert wird nur, wenn die App wirklich verlassen wird.
   addEventListener('blur', () => { if (G.state === 'play' && !P_down() && !G.isMobile && !I.touch) pause(true); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') pause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (G.state === 'play' || G.state === 'pause')) { if (G.state === 'play') pause(true); mod.saveRun && mod.saveRun(); } });
+  addEventListener('pagehide', () => { if (G.state === 'play' || G.state === 'pause') mod.saveRun && mod.saveRun(); });
 }
 const P_down = () => false;
 let edSel = null;

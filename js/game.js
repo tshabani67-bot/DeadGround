@@ -506,6 +506,7 @@ function chooseSpawn() {
 }
 function updateRound(dt) {
   const r = R();
+  r.autoT = (r.autoT || 0) + dt; if (r.autoT > 15) { r.autoT = 0; saveRun(); } // automatisch alle 15 s speichern
   if (r.breakT > 0) { r.breakT -= dt; if (r.breakT <= 0) startRound(r.round + 1); return; }
   // Boss
   if (r.bossPending && r.spawned >= Math.min(4, r.toSpawn)) {
@@ -565,19 +566,40 @@ export function startRun(cont) {
   for (const id of r.doors) { const d = DOORS.find(x => x.id === id); if (d && !d.open) { openDoor(d); d.anim = 1; d.obj.visible = false; } }
   for (const g of GENS) if (r.gens.includes(g.id) && !g.on) genOn(g, true);
   resetInventory(G.save.startWeapon === 'revolver' && hasUnlock('revolverStart') ? 'revolver' : 'pistole');
-  if (saved && saved.slots) { INV.slots = saved.slots.map(s => ({ ...s, mag: Math.min(s.mag, stat(s, 'mag')), res: Math.min(s.res, stat(s, 'res')) })); INV.cur = 0; } // alte Spielstände an neue Munitionsmengen anpassen
+  if (saved && saved.slots) { INV.slots = saved.slots.map(s => ({ ...s, mag: Math.min(s.mag, stat(s, 'mag')), res: Math.min(s.res, stat(s, 'res')) })); INV.cur = saved.prog ? Math.min(saved.prog.cur || 0, INV.slots.length - 1) : 0; } // alte Spielstände an neue Munitionsmengen anpassen
   const sp = saved && saved.pos ? saved.pos : [SPOTS.start.x, SPOTS.start.z, 0];
   resetPlayer(sp[0], sp[1], sp[2]);
   G.save.games += saved ? 0 : 1;
   G.state = 'play'; G.ui.hud(true); G.ui.perks();
   invalidateFlow();
   setBossWeather(false); G.bossTint = 0;
-  if (saved) { r.round = Math.max(0, saved.round - 1); startRound(saved.round); if (r.reward) rewardCrate(r.reward, r.reward.id); } else startRound(1);
+  if (saved) {
+    r.round = Math.max(0, saved.round - 1); startRound(saved.round); if (r.reward) rewardCrate(r.reward, r.reward.id);
+    const g = saved.prog;
+    if (g) { // genau dort weitermachen, wo gespeichert wurde
+      r.hp = clamp(saved.hp || r.maxHp, 1, r.maxHp); P.pitch = g.pitch || 0;
+      r.toSpawn = g.toSpawn; r.spawned = g.spawned; r.killed = g.killed; r.roundTotal = g.roundTotal; r.bossPending = g.bossPending || null; r.breakT = g.breakT || 0;
+      const sm = speedMode(r.round);
+      for (const s of g.zs || []) { const z = spawnZombie(s.t, s, s.hp, sm); z.pos.set(s.x, groundAt(s.x, s.z), s.z); z.hp = Math.min(z.maxHp, s.hp); z.rise = 0; if (s.run) z.running = true; if (s.crawl) z.crawl = true; }
+      for (const s of g.boss || []) { const b = spawnBoss(s.kind, s, 1); b.maxHp = s.maxHp; b.hp = s.hp; b.rise = 0; G.ui.boss(b); setBossWeather(true); G.bossTint = 1; G.music && G.music('boss'); }
+      if (g.box && g.box !== BOX.loc) { G.unblock && G.unblock('box'); placeBox(g.box); }
+      if (g.upg) { UPG.w = g.upg; UPG.state = 'ready'; UPG.t = 0; UPG.show.clear(); const W = buildPreview(g.upg.id, 'militaer', false); W.group.rotation.y = Math.PI / 2; W.group.scale.setScalar(1.4); UPG.show.add(W.group); }
+      for (const u of g.pups || []) spawnPowerup(u.k, u);
+      if (g.insta > 0) { GAME.instaT = g.insta; GAME.instaKill = true; }
+      if (g.breakT <= 0 && r.spawned >= r.toSpawn && !r.bossPending && !(g.zs || []).length && !(g.boss || []).length) r.breakT = 3; // Runde war schon fertig
+      if (g.boss && g.boss.length) G.music && G.music('boss'); else G.music && G.music('play');
+      return;
+    }
+  } else startRound(1);
   G.music && G.music('play');
 }
 export function saveRun() {
-  const r = R(); if (!r) return;
-  G.save.run = { round: r.round, gold: r.gold, hp: r.maxHp, maxHp: r.maxHp, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, reviveBuys: r.reviveBuys || 0, bossDone: r.bossDone || 0, reward: r.reward ? { ...r.reward } : null, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
+  const r = R(); if (!r || P.down || !P.alive) return;
+  // genauer Spielstand: Rundenfortschritt, lebende Zombies, Boss, Kiste, Verstärker, Power-ups, aktuelle Waffe, Blickrichtung
+  const zs = [], boss = [];
+  for (const z of ZB.list) { if (!z.alive) continue; if (z.boss) boss.push({ kind: z.boss.kind, x: z.pos.x, z: z.pos.z, hp: z.hp, maxHp: z.maxHp }); else zs.push({ t: z.type, x: +z.pos.x.toFixed(2), z: +z.pos.z.toFixed(2), hp: Math.round(z.hp), run: !!z.running, crawl: !!z.crawl }); }
+  const prog = { toSpawn: r.toSpawn, spawned: r.spawned, killed: r.killed, roundTotal: r.roundTotal, breakT: r.breakT, bossPending: r.bossPending || null, zs, boss, box: BOX.loc || 0, upg: UPG.state !== 'idle' && UPG.w ? { ...UPG.w } : null, pups: pups.map(u => ({ k: u.kind, x: u.sp.position.x, z: u.sp.position.z })), insta: GAME.instaT > 0 ? GAME.instaT : 0, cur: INV.cur, pitch: P.pitch };
+  G.save.run = { round: r.round, gold: r.gold, hp: r.hp, maxHp: r.maxHp, prog, shield: r.shield, shieldKills: r.shieldKills, perks: { ...r.perks }, zones: [...r.zones], doors: [...r.doors], gens: [...r.gens], xp: r.xp, reviveBuys: r.reviveBuys || 0, bossDone: r.bossDone || 0, reward: r.reward ? { ...r.reward } : null, stats: { ...r.stats }, time: r.time, slots: INV.slots.map(s => ({ ...s })), pos: [P.pos.x, P.pos.z, P.yaw] };
   persist(true);
 }
 export function endRunSave() { G.save.run = null; persist(true); }
