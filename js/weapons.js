@@ -10,15 +10,15 @@ import { GAME, gameMods } from './game.js';
 
 // ---------- Waffendaten ----------
 export const WDEF = {
-  pistole: { name: 'P-38 Dienstpistole', cls: 'Pistole', dmg: 70, rpm: 400, mag: 8, res: 80, reload: 1.5, spread: 0.004, hip: 0.022, recoil: 0.028, range: 70, pierce: 1, adsFov: 58, snd: 'pistol', up: 'Höllenhund P-38', price: 0, upFx: 'explo' },
-  revolver: { name: 'Revolver .44', cls: 'Pistole', dmg: 230, rpm: 150, mag: 6, res: 54, reload: 2.3, spread: 0.003, hip: 0.03, recoil: 0.06, range: 90, pierce: 2, adsFov: 55, snd: 'revolver', up: 'Richter .44', price: 0 },
-  mp: { name: 'MP-40 Maschinenpistole', cls: 'Maschinenpistole', dmg: 48, rpm: 720, auto: true, mag: 32, res: 256, reload: 2.0, spread: 0.012, hip: 0.035, recoil: 0.012, range: 60, pierce: 1, adsFov: 58, snd: 'smg', up: 'Wespenschwarm', price: 1000 },
-  sturm: { name: 'Sturmgewehr 44', cls: 'Sturmgewehr', dmg: 75, rpm: 560, auto: true, mag: 30, res: 210, reload: 2.3, spread: 0.006, hip: 0.035, recoil: 0.016, range: 110, pierce: 2, adsFov: 52, snd: 'ar', up: 'Sturmbringer', price: 1400 },
-  flinte: { name: 'Grabenflinte', cls: 'Schrotflinte', dmg: 55, pellets: 8, rpm: 75, mag: 6, res: 54, reload: 0.5, shell: true, spread: 0.05, hip: 0.07, recoil: 0.07, range: 30, pierce: 1, adsFov: 62, snd: 'shotgun', up: 'Grabräumer', price: 1500 },
+  pistole: { name: 'P-38 Dienstpistole', cls: 'Pistole', dmg: 70, rpm: 400, mag: 8, res: 40, reload: 1.5, spread: 0.004, hip: 0.022, recoil: 0.028, range: 70, pierce: 1, adsFov: 58, snd: 'pistol', up: 'Höllenhund P-38', price: 0, upFx: 'explo' },
+  revolver: { name: 'Revolver .44', cls: 'Pistole', dmg: 230, rpm: 150, mag: 6, res: 30, reload: 2.3, spread: 0.003, hip: 0.03, recoil: 0.06, range: 90, pierce: 2, adsFov: 55, snd: 'revolver', up: 'Richter .44', price: 0 },
+  mp: { name: 'MP-40 Maschinenpistole', cls: 'Maschinenpistole', dmg: 48, rpm: 720, auto: true, mag: 32, res: 96, reload: 2.0, spread: 0.012, hip: 0.035, recoil: 0.012, range: 60, pierce: 1, adsFov: 58, snd: 'smg', up: 'Wespenschwarm', price: 1000 },
+  sturm: { name: 'Sturmgewehr 44', cls: 'Sturmgewehr', dmg: 75, rpm: 560, auto: true, mag: 30, res: 90, reload: 2.3, spread: 0.006, hip: 0.035, recoil: 0.016, range: 110, pierce: 2, adsFov: 52, snd: 'ar', up: 'Sturmbringer', price: 1400 },
+  flinte: { name: 'Grabenflinte', cls: 'Schrotflinte', dmg: 55, pellets: 8, rpm: 75, mag: 6, res: 30, reload: 0.5, shell: true, spread: 0.05, hip: 0.07, recoil: 0.07, range: 30, pierce: 1, adsFov: 62, snd: 'shotgun', up: 'Grabräumer', price: 1500 },
   mg: { name: 'MG-42 Sturmwalze', cls: 'Leichtes MG', dmg: 85, rpm: 650, auto: true, mag: 49, res: 125, reload: 4.2, spread: 0.01, hip: 0.045, recoil: 0.015, range: 110, pierce: 2, adsFov: 54, snd: 'lmg', up: 'Knochensäge', price: 0, slow: 0.88 },
-  repetier: { name: 'Repetiergewehr K98', cls: 'Scharfschützengewehr', dmg: 520, rpm: 50, mag: 5, res: 40, reload: 2.8, spread: 0.0005, hip: 0.06, recoil: 0.09, range: 200, pierce: 4, adsFov: 20, scope: true, headMul: 4, snd: 'sniper', bolt: true, up: 'Totenwache', price: 500 },
-  rakete: { name: 'Raketenwerfer', cls: 'Schwere Spezialwaffe', dmg: 1400, rpm: 45, mag: 1, res: 14, reload: 2.6, spread: 0.002, hip: 0.01, recoil: 0.11, range: 200, rocket: true, radius: 4.5, adsFov: 55, snd: 'rocket', up: 'Weltenbrand', price: 0, slow: 0.9 },
-  blitz: { name: 'Blitzwerfer', cls: 'Wunderwaffe', dmg: 4000, rpm: 85, mag: 8, res: 32, reload: 2.6, spread: 0, hip: 0, recoil: 0.05, range: 45, chain: 6, adsFov: 58, snd: 'zapgun', up: 'Donnergott', price: 0, wonder: true },
+  repetier: { name: 'Repetiergewehr K98', cls: 'Scharfschützengewehr', dmg: 520, rpm: 50, mag: 5, res: 25, reload: 2.8, spread: 0.0005, hip: 0.06, recoil: 0.09, range: 200, pierce: 4, adsFov: 20, scope: true, headMul: 4, snd: 'sniper', bolt: true, up: 'Totenwache', price: 500 },
+  rakete: { name: 'Raketenwerfer', cls: 'Schwere Spezialwaffe', dmg: 1400, rpm: 45, mag: 1, res: 8, reload: 2.6, spread: 0.002, hip: 0.01, recoil: 0.11, range: 200, rocket: true, radius: 4.5, adsFov: 55, snd: 'rocket', up: 'Weltenbrand', price: 0, slow: 0.9 },
+  blitz: { name: 'Blitzwerfer', cls: 'Wunderwaffe', dmg: 4000, rpm: 85, mag: 8, res: 24, reload: 2.6, spread: 0, hip: 0, recoil: 0.05, range: 45, chain: 6, adsFov: 58, snd: 'zapgun', up: 'Donnergott', price: 0, wonder: true },
 };
 export const BOX_POOL = ['mp', 'sturm', 'flinte', 'mg', 'repetier', 'revolver', 'rakete', 'blitz'];
 export const SKINS = [

@@ -564,7 +564,7 @@ export function startRun(cont) {
   for (const id of r.doors) { const d = DOORS.find(x => x.id === id); if (d && !d.open) { openDoor(d); d.anim = 1; d.obj.visible = false; } }
   for (const g of GENS) if (r.gens.includes(g.id) && !g.on) genOn(g, true);
   resetInventory(G.save.startWeapon === 'revolver' && hasUnlock('revolverStart') ? 'revolver' : 'pistole');
-  if (saved && saved.slots) { INV.slots = saved.slots.map(s => ({ ...s })); INV.cur = 0; }
+  if (saved && saved.slots) { INV.slots = saved.slots.map(s => ({ ...s, mag: Math.min(s.mag, stat(s, 'mag')), res: Math.min(s.res, stat(s, 'res')) })); INV.cur = 0; } // alte Spielstände an neue Munitionsmengen anpassen
   const sp = saved && saved.pos ? saved.pos : [SPOTS.start.x, SPOTS.start.z, 0];
   resetPlayer(sp[0], sp[1], sp[2]);
   G.save.games += saved ? 0 : 1;
