@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<title>Dead Ground</title>
+<meta name="description" content="Dead Ground – 3D Zombie-Survival-Shooter, Runden, Perks, Bosse">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Dead Ground">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon180.png"><link rel="icon" href="icons/icon192.png">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8e2d6}
+#root{position:fixed;left:0;top:0;overflow:hidden;background:#000}
+#root.rot{transform:rotate(90deg) translateY(-100%);transform-origin:top left}
+#gl{position:absolute;left:0;top:0;display:block}
+#touch{position:absolute;inset:0;z-index:5}
+</style>
+</head><body>
+<div id="root"><div id="touch"><div id="joy"><div id="joyKnob"></div></div></div><div id="ui"></div></div>
+<script type="importmap">{"imports":{"three":"./lib/three/build/three.module.min.js","three/addons/":"./lib/three/examples/jsm/"}}</script>
+<script type="module" src="js/main.js"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body></html>
