@@ -235,8 +235,9 @@ class Zombie {
     this.armored = !!T.armored; this.dmg = T.dmg; this.boss = null; this.weak = null;
     // Tempo je nach Runde
     const r = speedMode;
-    this.walkSpeed = T.fast ? rnd(1.6, 1.9) : (T.walk || rnd(0.75, 1.15)) * (r.slow ? 0.85 : 1);
-    this.runSpeed = T.fast ? rnd(3.9, 4.3) : T.run || rnd(3.2, 4.1);
+    const fk = T.fast ? 1.1 : 1; // schnelle: 10 % schneller als normale, damit sie nicht im Haufen kommen
+    this.walkSpeed = (T.walk || rnd(0.75, 1.15)) * (r.slow ? 0.85 : 1) * fk;
+    this.runSpeed = (T.run || rnd(3.2, 4.1)) * fk;
     this.running = T.fast ? !r.slow : T.run ? true : Math.random() < r.runChance; // schnelle: in Runde 1–5 zügiges Gehen, danach Laufen
     this.sprintRun = type === 'schnell';
     this.armsUp = Math.random() < 0.65; this.limp = Math.random() < 0.3 ? rnd(0.3, 0.7) : 0;
@@ -265,7 +266,7 @@ function updateSpheres(z) {
 // ---------- Mixamo-Zombie (Yakuzombie mit echten Animationen) ----------
 const MIX = { ready: false, src: null, clips: {}, k: 1 };
 const MB = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 'Head', shL: 'LeftShoulder', uaL: 'LeftArm', faL: 'LeftForeArm', hdL: 'LeftHand', shR: 'RightShoulder', uaR: 'RightArm', faR: 'RightForeArm', hdR: 'RightHand', thL: 'LeftUpLeg', knL: 'LeftLeg', ftL: 'LeftFoot', thR: 'RightUpLeg', knR: 'RightLeg', ftR: 'RightFoot', spine1: 'Spine1', top: 'HeadTop_End' };
-const CLIPSPD = { walk: 0.342, run: 3.095, crawl: 0.433 };
+const CLIPSPD = { walk: 0.342, run: 3.095, sprint: 3.329, crawl: 0.433 };
 function zb(z, n) { return z.mix ? z.mixB[n] : z.bones[BI[n]]; }
 function initMix() {
   const s = MODELS.yaku; if (!s || !s.userData.anims || !s.userData.anims.length) return;
@@ -316,7 +317,7 @@ function animMix(z, dt) {
     z.mixAtk = false;
     if (z.crawl) z.play('crawl', 0.3, clamp(ms / CLIPSPD.crawl, 0.5, 1.8));
     else if (ms < 0.12) z.play('idle', 0.35, 1);
-    else if (ms > 1.4 || (z.running && ms > 1)) z.play('run', 0.25, clamp(ms / CLIPSPD.run, 0.7, 1.45));
+    else if (ms > 1.4 || (z.running && ms > 1)) { const rn = z.type === 'schnell' && z.acts.sprint ? 'sprint' : 'run'; z.play(rn, 0.25, clamp(ms / CLIPSPD[rn], 0.7, 1.45)); }
     else z.play('walk', 0.3, clamp(Math.sqrt(ms / CLIPSPD.walk), 0.7, 1.9));
   }
   z.mixer.update(dt);

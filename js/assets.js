@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const MODELS = {};
 export const MODEL_LIST = ['Barrel_01', 'WoodenTable_01', 'ammo_box', 'barrel_03', 'binoculars', 'bolt_action_rifle_7_62', 'caged_hanging_light', 'cement_bag', 'chemistry_set', 'concrete_road_barrier', 'covered_car', 'dead_tree_trunk', 'dead_tree_trunk_02', 'flood_lights', 'gothic_statue', 'hanging_industrial_lamp', 'industrial_caged_sconce', 'large_castle_door', 'large_iron_gate', 'medical_box', 'metal_jerrycan_green', 'metal_office_desk', 'metal_stool_01', 'metal_toolbox', 'metal_trash_can', 'modular_electricity_poles', 'mounted_fluorescent_lights', 'oil_tin', 'old_drill_press', 'old_gas_mask', 'old_military_compressor', 'old_military_crate', 'old_tyre', 'portable_generator', 'portable_searchlight', 'propane_tank', 'rock_07', 'rock_moss_set_01', 'rusted_wheel_rim_01', 'security_light', 'service_pistol', 'steel_frame_shelves_01', 'stick_grenade', 'street_lamp_02', 'tool_cart', 'trashbag', 'tree_stump_01', 'utility_box_01', 'vintage_microscope', 'vintage_radio_transceiver', 'wooden_barrels_01', 'wooden_crate_01', 'wooden_ladder', 'wooden_military_crate', 'yaku'];
 
+// Version erhöhen, wenn ein Modell neu gebaut wurde (sonst liefert der Offline-Cache das alte)
+const MODEL_VER = { yaku: 2 };
 export function cloneModel(name, part) {
   const src = MODELS[name]; if (!src) return new THREE.Group();
   const c = src.clone(true); // Geometrie & Material werden geteilt
@@ -57,7 +59,7 @@ export function loadAll(onProgress) {
   for (const n of MODEL_LIST) {
     jobs.push(new Promise(r => {
       const fail = e => { console.warn('Modell fehlt', n, e); tick(); r(); };
-      fetchPacked('assets/models/' + n + '.json').then(buf => loader.parse(buf, '', g => {
+      fetchPacked('assets/models/' + n + '.json' + (MODEL_VER[n] ? '?v=' + MODEL_VER[n] : '')).then(buf => loader.parse(buf, '', g => {
         const s = g.scene;
         s.traverse(o => {
           if (o.isMesh) {
