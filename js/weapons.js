@@ -18,7 +18,7 @@ export const WDEF = {
   mg: { name: 'MG-42 Sturmwalze', cls: 'Leichtes MG', dmg: 85, rpm: 650, auto: true, mag: 49, res: 125, reload: 4.2, spread: 0.01, hip: 0.045, recoil: 0.015, range: 110, pierce: 2, adsFov: 54, snd: 'lmg', up: 'Knochensäge', price: 0, slow: 0.88 },
   repetier: { name: 'Repetiergewehr K98', cls: 'Scharfschützengewehr', dmg: 520, rpm: 50, mag: 5, res: 25, reload: 2.8, spread: 0.0005, hip: 0.06, recoil: 0.09, range: 200, pierce: 4, adsFov: 20, scope: true, headMul: 4, snd: 'sniper', bolt: true, up: 'Totenwache', price: 500 },
   rakete: { name: 'Raketenwerfer', cls: 'Schwere Spezialwaffe', dmg: 1400, rpm: 45, mag: 1, res: 8, reload: 2.6, spread: 0.002, hip: 0.01, recoil: 0.11, range: 200, rocket: true, radius: 4.5, adsFov: 55, snd: 'rocket', up: 'Weltenbrand', price: 0, slow: 0.9 },
-  blitz: { name: 'Blitzwerfer', cls: 'Wunderwaffe', dmg: 4000, rpm: 85, mag: 8, res: 24, reload: 2.6, spread: 0, hip: 0, recoil: 0.05, range: 45, chain: 6, adsFov: 58, snd: 'zapgun', up: 'Donnergott', price: 0, wonder: true },
+  blitz: { name: 'Blitzwerfer', cls: 'Wunderwaffe', dmg: 4000, rpm: 85, mag: 8, res: 52, upMag: 12, upRes: 128, reload: 2.6, spread: 0, hip: 0, recoil: 0.05, range: 45, chain: 6, adsFov: 58, snd: 'zapgun', up: 'Donnergott', price: 0, wonder: true },
 };
 export const BOX_POOL = ['mp', 'sturm', 'flinte', 'mg', 'repetier', 'revolver', 'rakete', 'blitz'];
 export const SKINS = [
@@ -34,7 +34,7 @@ export function stat(w, k) {
   const d = WDEF[w.id]; let v = d[k];
   if (w.up) {
     if (k === 'dmg') v *= w.id === 'blitz' ? 1.6 : w.id === 'rakete' ? 1.8 : 2.2;
-    if (k === 'mag') v = w.id === 'rakete' ? 3 : Math.round(v * 1.5); if (k === 'res') v = Math.round(v * 1.6);
+    if (k === 'mag') v = d.upMag ?? (w.id === 'rakete' ? 3 : Math.round(v * 1.5)); if (k === 'res') v = d.upRes ?? Math.round(v * 1.6);
     if (k === 'rpm') v *= 1.12; if (k === 'pierce') v = (v || 1) + 1; if (k === 'chain') v = 10; if (k === 'radius') v *= 1.3;
     if (k === 'reload') v *= 0.85;
   }
