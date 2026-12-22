@@ -8,7 +8,7 @@ import { P } from './player.js';
 import { FX, bloodHit, bloodPool, sparks, bolt, explosion, dustBurst, glowPuff } from './fx.js';
 import { GAME } from './game.js';
 
-export const ZB = { list: [], alive: 0, pool: [], mpool: [], bosses: [] };
+export const ZB = { list: [], alive: 0, pool: [], mpool: {}, bosses: [] };
 
 // ---------- Textur-Atlas (4x4 Felder) ----------
 // 0 Haut fahl, 1 Haut dunkel, 2 Uniform feldgrau, 3 Uniform oliv, 4 Laborkittel, 5 Arbeiter blau, 6 Hemd kariert, 7 Hose braun,
@@ -264,38 +264,44 @@ function updateSpheres(z) {
 }
 
 // ---------- Mixamo-Zombie (Yakuzombie mit echten Animationen) ----------
-const MIX = { ready: false, src: null, clips: {}, k: 1 };
+const MIX = { ready: false, chars: [], C: {} };
 const MB = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 'Head', shL: 'LeftShoulder', uaL: 'LeftArm', faL: 'LeftForeArm', hdL: 'LeftHand', shR: 'RightShoulder', uaR: 'RightArm', faR: 'RightForeArm', hdR: 'RightHand', thL: 'LeftUpLeg', knL: 'LeftLeg', ftL: 'LeftFoot', thR: 'RightUpLeg', knR: 'RightLeg', ftR: 'RightFoot', spine1: 'Spine1', top: 'HeadTop_End' };
 const CLIPSPD = { walk: 0.342, run: 3.095, sprint: 3.329, crawl: 0.433 };
 function zb(z, n) { return z.mix ? z.mixB[n] : z.bones[BI[n]]; }
 function initMix() {
-  const s = MODELS.yaku; if (!s || !s.userData.anims || !s.userData.anims.length) return;
-  for (const c of s.userData.anims) {
-    // nur Drehungen + Hüfthöhe; Skalierung/Position der übrigen Knochen weg (Kopf/Bein abtrennen bleibt sichtbar)
-    c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || (t.name.endsWith('.position') && /Hips\.position$/.test(t.name)));
-    MIX.clips[c.name] = c;
+  for (const cn of ['yaku', 'zgirl']) {
+    const s = MODELS[cn]; if (!s || !s.userData.anims || !s.userData.anims.length) continue;
+    const C = { clips: {} };
+    for (const c of s.userData.anims) {
+      // nur Drehungen + Hüfthöhe; Skalierung/Position der übrigen Knochen weg (Kopf/Bein abtrennen bleibt sichtbar)
+      c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || (t.name.endsWith('.position') && /Hips\.position$/.test(t.name)));
+      C.clips[c.name] = c;
+    }
+    if (!C.clips.walk || !C.clips.idle) continue;
+    s.traverse(o => { if (o.isMesh) { const m = o.material; const nm = new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.6 }); if (nm.map) nm.map.anisotropy = 4; o.material = nm; } });
+    s.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(s); const h = bb.max.y - bb.min.y;
+    C.k = (cn === 'zgirl' ? 1.68 : 1.78) / (h > 0.5 ? h : 1.8); C.y0 = -bb.min.y * C.k; C.src = s;
+    MIX.C[cn] = C; MIX.chars.push(cn);
   }
-  s.traverse(o => { if (o.isMesh) { const m = o.material; const nm = new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.6 }); if (nm.map) nm.map.anisotropy = 4; o.material = nm; } });
-  s.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(s); const h = bb.max.y - bb.min.y;
-  MIX.k = 1.78 / (h > 0.5 ? h : 1.8); MIX.y0 = -bb.min.y * MIX.k; MIX.src = s; MIX.ready = !!(MIX.clips.walk && MIX.clips.idle);
+  MIX.ready = MIX.chars.length > 0;
 }
 const boneBy = (root, n) => { let f = null; root.traverse(o => { if (!f && o.isBone && (o.name === 'mixamorig' + n || o.name === 'mixamorig:' + n || o.name.endsWith(n) && o.name.length - n.length <= 10 && /mixamo/.test(o.name))) f = o; }); return f; };
 class MZombie extends Zombie {
-  constructor() {
-    super(); this.root.remove(this.bones[0]);
-    this.mix = true; this.model = skClone(MIX.src); this.model.scale.multiplyScalar(MIX.k); this.model.position.y = MIX.y0; this.root.add(this.model);
+  constructor(cn) {
+    super(); this.root.remove(this.bones[0]); const C = MIX.C[cn]; this.cn = cn; this.C = C;
+    this.mix = true; this.model = skClone(C.src); this.model.scale.multiplyScalar(C.k); this.model.position.y = C.y0; this.root.add(this.model);
     const meshes = []; this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; meshes.push(o); } });
     this.mesh = { set castShadow(v) { for (const m of meshes) m.castShadow = v; }, geometry: null };
     this.mixB = {}; for (const [k, n] of Object.entries(MB)) this.mixB[k] = boneBy(this.model, n);
     this.mixer = new THREE.AnimationMixer(this.model); this.acts = {};
-    for (const [n, c] of Object.entries(MIX.clips)) { const a = this.mixer.clipAction(c); this.acts[n] = a; }
-    for (const n of ['attack', 'bite', 'bite2', 'neckbite', 'death', 'dying']) if (this.acts[n]) { this.acts[n].setLoop(THREE.LoopOnce, 1); this.acts[n].clampWhenFinished = true; }
+    for (const [n, c] of Object.entries(C.clips)) { const a = this.mixer.clipAction(c); this.acts[n] = a; }
+    for (const n of ['attack', 'bite', 'bite2', 'neckbite', 'death', 'dying', 'scream']) if (this.acts[n]) { this.acts[n].setLoop(THREE.LoopOnce, 1); this.acts[n].clampWhenFinished = true; }
   }
   setup(...a) {
     super.setup(...a);
     for (const b of Object.values(this.mixB)) if (b) b.scale.set(1, 1, 1);
     this.mixer.stopAllAction(); this.cur = null; this.mixAtk = false; this.mixDead = false;
-    this.play('idle', 0); this.mixer.setTime(Math.random() * 3); this.model.position.y = MIX.y0;
+    this.play('idle', 0); this.mixer.setTime(Math.random() * 3); this.model.position.y = this.C.y0; this.screamP = !!this.acts.scream && Math.random() < 0.3; this.screamT = 0;
     return this;
   }
   play(n, fade = 0.25, ts = 1) {
@@ -310,9 +316,13 @@ function animMix(z, dt) {
   const ms = z.moveSpeed || 0;
   if (z.state === 'dead') {
     if (!z.mixDead) { z.mixDead = true; if (z.crawl) { z.cur && (z.cur.timeScale = 0); } else z.play(z.deathDir > 0 ? 'dying' : 'death', 0.15, z.blast ? 1.6 : 1.2); }
-    if (z.blast && !z.crawl) z.model.position.y = MIX.y0 + Math.sin(clamp(z.dead / 0.75, 0, 1) * Math.PI) * 0.8;
+    if (z.blast && !z.crawl) z.model.position.y = z.C.y0 + Math.sin(clamp(z.dead / 0.75, 0, 1) * Math.PI) * 0.8;
   } else if (z.attackT > 0) {
-    if (!z.mixAtk) { z.mixAtk = true; const n = z.crawl ? 'crawl' : pick(['attack', 'bite2', 'attack']); const c = MIX.clips[n]; z.play(n, 0.12, c ? c.duration / z.attackDur : 1); if (z.crawl) z.cur.timeScale = 2; }
+    if (!z.mixAtk) { z.mixAtk = true; const n = z.crawl ? 'crawl' : pick(['attack', 'bite2', 'attack']); const c = z.C.clips[n]; z.play(n, 0.12, c ? c.duration / z.attackDur : 1); if (z.crawl) z.cur.timeScale = 2; }
+  } else if (z.screamT > 0 || (z.screamP && z.rise <= 0 && !z.crawl)) {
+    // Schrei nach dem Aufstehen (manche Zombies)
+    if (z.screamP) { z.screamP = false; z.screamT = z.C.clips.scream.duration / 1.3; z.stun = z.screamT; z.play('scream', 0.2, 1.3); G.sfx && G.sfx('zscream', z.pos, 0.7); }
+    z.screamT -= dt;
   } else {
     z.mixAtk = false;
     if (z.crawl) z.play('crawl', 0.3, clamp(ms / CLIPSPD.crawl, 0.5, 1.8));
@@ -394,13 +404,14 @@ function explosionLite(z) { FX.add.emit({ x: z.pos.x, y: z.pos.y + 1, z: z.pos.z
 // ---------- Erzeugen ----------
 export function spawnZombie(type, sp, hp, speedMode) {
   const useMix = MIX.ready && (type === 'normal' || type === 'schnell');
-  let z = useMix ? (ZB.mpool.pop() || new MZombie()) : (ZB.pool.pop() || new Zombie());
+  const cn = useMix ? pick(MIX.chars) : null; // Männer und Frauen gemischt
+  let z = useMix ? (ZB.mpool[cn].pop() || new MZombie(cn)) : (ZB.pool.pop() || new Zombie());
   const kind = pick(TYPES[type].kinds);
   z.setup(type, kind, sp.x + rnd(-0.8, 0.8), sp.z + rnd(-0.8, 0.8), hp, speedMode);
   ZB.list.push(z); ZB.alive++;
   return z;
 }
-function recycle(z) { G.scene.remove(z.root); if (z.extra) { z.extra.forEach(e => e.parent && e.parent.remove(e)); z.extra = null; } z.weak = null; z.boss = null; const i = ZB.list.indexOf(z); if (i >= 0) ZB.list.splice(i, 1); if (z.bossMesh) { G.scene.remove(z.bossMesh); } (z.mix ? ZB.mpool : ZB.pool).push(z); }
+function recycle(z) { G.scene.remove(z.root); if (z.extra) { z.extra.forEach(e => e.parent && e.parent.remove(e)); z.extra = null; } z.weak = null; z.boss = null; const i = ZB.list.indexOf(z); if (i >= 0) ZB.list.splice(i, 1); if (z.bossMesh) { G.scene.remove(z.bossMesh); } (z.mix ? ZB.mpool[z.cn] : ZB.pool).push(z); }
 export function clearZombies() { for (const z of [...ZB.list]) recycle(z); ZB.alive = 0; ZB.bosses = []; acids.length = 0; }
 
 // ---------- Bosse ----------
@@ -656,5 +667,5 @@ export function initZombies() {
   for (const k of Object.keys(VARIANTS)) geoFor(k);
   // Vorrat
   for (let i = 0; i < 12; i++) ZB.pool.push(new Zombie());
-  initMix(); if (MIX.ready) for (let i = 0; i < 10; i++) ZB.mpool.push(new MZombie());
+  initMix(); for (const cn of MIX.chars) { ZB.mpool[cn] = []; for (let i = 0; i < 6; i++) ZB.mpool[cn].push(new MZombie(cn)); }
 }
