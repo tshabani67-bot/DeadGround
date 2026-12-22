@@ -10,7 +10,7 @@ import { GAME, gameMods } from './game.js';
 
 // ---------- Waffendaten ----------
 export const WDEF = {
-  pistole: { name: 'P-38 Dienstpistole', cls: 'Pistole', dmg: 70, rpm: 400, mag: 8, res: 40, reload: 1.5, spread: 0.004, hip: 0.022, recoil: 0.028, range: 70, pierce: 1, adsFov: 58, snd: 'pistol', up: 'Höllenhund P-38', price: 0, upFx: 'explo' },
+  pistole: { name: 'P08 Luger', cls: 'Pistole', dmg: 70, rpm: 400, mag: 8, res: 40, reload: 1.5, spread: 0.004, hip: 0.022, recoil: 0.028, range: 70, pierce: 1, adsFov: 58, snd: 'pistol', up: 'Höllenhund P08', price: 0, upFx: 'explo' },
   revolver: { name: 'Revolver .44', cls: 'Pistole', dmg: 230, rpm: 150, mag: 6, res: 30, reload: 2.3, spread: 0.003, hip: 0.03, recoil: 0.06, range: 90, pierce: 2, adsFov: 55, snd: 'revolver', up: 'Richter .44', price: 0 },
   mp: { name: 'MP-40 Maschinenpistole', cls: 'Maschinenpistole', dmg: 48, rpm: 720, auto: true, mag: 32, res: 96, reload: 2.0, spread: 0.012, hip: 0.035, recoil: 0.012, range: 60, pierce: 1, adsFov: 58, snd: 'smg', up: 'Wespenschwarm', price: 1000 },
   sturm: { name: 'Sturmgewehr 44', cls: 'Sturmgewehr', dmg: 75, rpm: 560, auto: true, mag: 30, res: 90, reload: 2.3, spread: 0.006, hip: 0.035, recoil: 0.016, range: 110, pierce: 2, adsFov: 52, snd: 'ar', up: 'Sturmbringer', price: 1400 },
@@ -120,7 +120,17 @@ function build(id, skin, up) {
   const sk = S(MAT.olive), st = S(MAT.steel), wd = skin === 'militaer' && !up ? MAT.wood : S(MAT.wood);
   const W = { group: g, parts: {}, id };
   const add = (m, tag) => { g.add(m); if (tag) W.parts[tag] = m; return m; };
-  if (id === 'pistole') {
+  if (id === 'pistole' && MODELS.p08) {
+    // P08 Luger (Low-Poly P08 Luger von TastyTony, CC-BY 4.0): Gehäuse, Kniegelenk+Lauf, Magazin
+    const src = MODELS.p08; const pm = mn => mn === 'Material.008' ? S(MAT.bake) : /Material\.0(09|10|11)/.test(mn) ? MAT.brass : /Material\.00[23]/.test(mn) ? S(MAT.dark) : st;
+    const part = n => { const o = src.getObjectByName('part_' + n).clone(true); o.traverse(m => { if (m.isMesh) m.material = pm(m.material.name); }); return o; };
+    const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; inner.position.z = -0.065;
+    inner.add(part('body')); const tg = part('toggle'); inner.add(tg); g.add(inner); W.parts.slide = tg; W.slideAmt = 0.008;
+    const mw = new THREE.Group(); const mi = new THREE.Group(); mi.rotation.y = Math.PI / 2; mi.position.z = -0.065; mi.add(part('mag')); mw.add(mi); g.add(mw); W.parts.mag = mw; W.magHome = mw.position.clone();
+    W.muzzle = new THREE.Vector3(0, 0.057, -0.18); W.sightY = 0.074;
+    W.hands = { R: { p: [0.0, -0.015, 0.028], r: [0.3, 0, 0] }, L: { p: [-0.02, -0.032, 0.022], r: [0.3, 0.6, 0.25] } };
+    W.hip = [0.1, -0.125, -0.32]; W.ads = [0, -0.074, -0.34];
+  } else if (id === 'pistole') {
     const inner = cloneModel('service_pistol', /_a$/); inner.rotation.y = Math.PI / 2;
     const src = MODELS.service_pistol; inner.children.forEach(c => { const o = src.children.find(s => s.name === c.name); if (o) c.position.copy(o.position); });
     inner.traverse(o => { if (o.isMesh) o.material = S(o.material); });
@@ -576,7 +586,7 @@ export function updateWeapons(dt) {
   if (G.drinkK) { posV.y -= G.drinkK * 0.35; rx -= G.drinkK * 0.6; }
   holder.position.copy(posV); holder.rotation.set(rx, ry, rz, 'YXZ'); holder.updateMatrixWorld(true);
   // Teile
-  if (W.parts.slide) { const s = W.parts.slide; s.userData.x0 ??= s.position.x; s.position.x = s.userData.x0 - (S.fireCd > 0 ? (S.fireCd / interval) * 0.025 : 0) - (w.mag === 0 ? 0.025 : 0); }
+  if (W.parts.slide) { const s = W.parts.slide; s.userData.x0 ??= s.position.x; const sa = W.slideAmt ?? 0.025; s.position.x = s.userData.x0 - (S.fireCd > 0 ? (S.fireCd / interval) * sa : 0) - (w.mag === 0 ? sa : 0); }
   if (W.parts.bolt && d.bolt) { const b = W.parts.bolt; b.userData.x0 ??= b.position.x; b.userData.rx0 ??= b.rotation.x; const k = S.boltT > 0 ? Math.sin(clamp(S.boltT / 0.85, 0, 1) * Math.PI) : 0; b.position.x = b.userData.x0 - k * 0.08; b.rotation.x = b.userData.rx0 + Math.min(1, k * 2) * 1.2; }
   else if (W.parts.bolt) { const b = W.parts.bolt; b.userData.z0 ??= b.position.z; b.position.z = b.userData.z0 + (S.fireCd > 0 ? S.fireCd / interval * 0.03 : 0); }
   if (W.parts.pump) { const k = S.pumpT > 0 ? Math.sin(clamp(S.pumpT / 0.55, 0, 1) * Math.PI) : 0; W.parts.pump.position.z = k * 0.09; }

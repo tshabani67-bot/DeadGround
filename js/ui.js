@@ -167,7 +167,7 @@ export function initUI() {
     <button class="mb" id="bSet">Einstellungen</button>
     <button class="mb" id="bInfo">Spielinformationen</button>
     <button class="mb" id="bIntro">Intro ansehen</button>
-  </div><div class="prof" id="prof"></div><div class="ver">Dead Ground · eigene Entwicklung · CC0-Assets</div></div>
+  </div><div class="prof" id="prof"></div><div class="ver">Dead Ground · eigene Entwicklung · Credits im Info-Menü</div></div>
   <div id="panel" class="scr"></div>
   <div id="hud"><div id="hRound">1</div><div id="hZone"></div><div id="hLeft"></div><div id="hLvl"></div><div id="hGold"><i></i><span>0</span></div><div id="goldPops"></div>
     <div id="hHealth"><div class="pips" id="hShield"></div><div class="pips" id="hHp"></div><div id="hPerks"></div></div>
@@ -337,7 +337,7 @@ function info() {
   <h3>Steuerung (Tastatur)</h3><p>WASD Laufen · Maus Umsehen · Linksklick Feuer · Rechtsklick Zielen · Shift Sprint · Leertaste Springen · R Nachladen · Q Wechseln · E Aktion · V Messer · Esc Pause</p>
   <h3>Level-Freischaltungen</h3>${LEVEL_UNLOCKS.map(u => `<p>Level ${u.lvl}: ${u.text} ${G.save.level >= u.lvl ? '✔' : ''}</p>`).join('')}<p>Skins werden ebenfalls über Level freigeschaltet (siehe Waffen &amp; Skins).</p>
   <h3>Erfolge</h3>${ACHIEVEMENTS.map(a => `<p>${G.save.achievements[a[0]] ? '🏆' : '▫️'} <b>${a[1]}</b> – ${a[2]}</p>`).join('')}
-  <h3>Credits</h3><p>Programmierung, Zombies, Waffenmodelle, Klänge und Musik: eigens für dieses Spiel erstellt. Texturen, Himmel-HDRI und Requisiten (inkl. Pistole und Repetiergewehr): <b>Poly Haven</b> (CC0) – u. a. von Mateusz Sadek, James Ray Cock, Ulan Cabanilla, Rob Tuytel, Jenelle van Heerden. 3D-Engine: three.js (MIT).</p>
+  <h3>Credits</h3><p>Programmierung, Waffenmodelle, Klänge und Musik: eigens für dieses Spiel erstellt. Zombie-Figuren und Animationen: <b>Mixamo</b> (Adobe). P08 Luger: „Low-Poly P08 Luger“ von <b>TastyTony</b> (sketchfab.com/TastyTony), Lizenz CC-BY 4.0. Texturen, Himmel-HDRI und Requisiten (inkl. Pistole und Repetiergewehr): <b>Poly Haven</b> (CC0) – u. a. von Mateusz Sadek, James Ray Cock, Ulan Cabanilla, Rob Tuytel, Jenelle van Heerden. 3D-Engine: three.js (MIT).</p>
   </div><div class="pfoot"><button class="btn" id="iBack">Zurück</button></div></div>`;
   showScreen('panel'); $('#iBack').onclick = () => showScreen('menu');
 }
