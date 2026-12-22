@@ -1,6 +1,6 @@
 // Dead Ground – Offline-Cache. Spiel-Code und Seite werden immer frisch geladen, große Dateien kommen aus dem Cache.
-// Jede neue Version (20261222-1724) löscht alle alten Zwischenspeicher.
-const V = 'dg-20261222-1724';
+// Jede neue Version (20261222-1747) löscht alle alten Zwischenspeicher.
+const V = 'dg-20261222-1747';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
