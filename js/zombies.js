@@ -269,7 +269,7 @@ const MB = { hips: 'Hips', spine: 'Spine', chest: 'Spine2', neck: 'Neck', head: 
 const CLIPSPD = { walk: 0.342, run: 3.095, sprint: 3.329, crawl: 0.433 };
 function zb(z, n) { return z.mix ? z.mixB[n] : z.bones[BI[n]]; }
 function initMix() {
-  for (const cn of ['yaku', 'zgirl']) {
+  for (const cn of ['yaku', 'zgirl', 'parasite', 'mutant']) {
     const s = MODELS[cn]; if (!s || !s.userData.anims || !s.userData.anims.length) continue;
     const C = { clips: {} };
     for (const c of s.userData.anims) {
@@ -280,10 +280,12 @@ function initMix() {
     if (!C.clips.walk || !C.clips.idle) continue;
     s.traverse(o => { if (o.isMesh) { const m = o.material; const nm = new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.6 }); if (nm.map) nm.map.anisotropy = 4; o.material = nm; } });
     s.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(s); const h = bb.max.y - bb.min.y;
-    C.k = (cn === 'zgirl' ? 1.68 : 1.78) / (h > 0.5 ? h : 1.8); C.y0 = -bb.min.y * C.k; C.src = s;
-    MIX.C[cn] = C; MIX.chars.push(cn);
+    C.k = ({ zgirl: 1.68, mutant: 1.95 }[cn] || 1.78) / (h > 0.5 ? h : 1.8); C.y0 = -bb.min.y * C.k; C.src = s; C.bulk = cn === 'mutant' ? 1.35 : 1;
+    MIX.C[cn] = C; if (cn !== 'mutant') MIX.chars.push(cn);
   }
   MIX.ready = MIX.chars.length > 0;
+  // nur Spuren für Knochen, die die Figur hat (Mutant hat weniger)
+  for (const C of Object.values(MIX.C)) { const names = new Set(); C.src.traverse(o => names.add(o.name)); for (const c of Object.values(C.clips)) c.tracks = c.tracks.filter(t => names.has(t.name.split('.')[0])); }
 }
 const boneBy = (root, n) => { let f = null; root.traverse(o => { if (!f && o.isBone && (o.name === 'mixamorig' + n || o.name === 'mixamorig:' + n || o.name.endsWith(n) && o.name.length - n.length <= 10 && /mixamo/.test(o.name))) f = o; }); return f; };
 class MZombie extends Zombie {
@@ -301,9 +303,15 @@ class MZombie extends Zombie {
     super.setup(...a);
     for (const b of Object.values(this.mixB)) if (b) b.scale.set(1, 1, 1);
     this.mixer.stopAllAction(); this.cur = null; this.mixAtk = false; this.mixDead = false;
-    this.play('idle', 0); this.mixer.setTime(Math.random() * 3); this.model.position.y = this.C.y0; this.screamP = !!this.acts.scream && Math.random() < 0.3; this.screamT = 0;
+    this.untint(); this.follow = null; this.play('idle', 0); this.mixer.setTime(Math.random() * 3); this.model.position.y = this.C.y0; this.screamP = false; this.screamT = 0; // kein Schrei nach dem Aufstehen: sofort los
     return this;
   }
+  tint(col) {
+    // eigene Materialien je Boss: Farbstich + Glühen
+    if (!this.tinted) { this.tinted = []; this.model.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); this.tinted.push(o.material); } }); }
+    for (const m of this.tinted) { m.color.set(col).lerp(new THREE.Color(1, 1, 1), 0.8); m.emissive.set(col); m.emissiveIntensity = 0.04; }
+  }
+  untint() { if (this.tinted) for (const m of this.tinted) { m.color.set(1, 1, 1); m.emissiveIntensity = 0; } }
   play(n, fade = 0.25, ts = 1) {
     const a = this.acts[n]; if (!a) return; a.timeScale = ts;
     if (this.cur === a) return;
@@ -317,6 +325,8 @@ function animMix(z, dt) {
   if (z.state === 'dead') {
     if (!z.mixDead) { z.mixDead = true; if (z.crawl) { z.cur && (z.cur.timeScale = 0); } else z.play(z.deathDir > 0 ? 'dying' : 'death', 0.15, z.blast ? 1.6 : 1.2); }
     if (z.blast && !z.crawl) z.model.position.y = z.C.y0 + Math.sin(clamp(z.dead / 0.75, 0, 1) * Math.PI) * 0.8;
+  } else if (z.boss && (z.boss.wind > 0 || z.boss.charge > 0)) {
+    z.play('scream', 0.15, 1.6);
   } else if (z.attackT > 0) {
     if (!z.mixAtk) { z.mixAtk = true; const n = z.crawl ? 'crawl' : pick(['attack', 'bite2', 'attack']); const c = z.C.clips[n]; z.play(n, 0.12, c ? c.duration / z.attackDur : 1); if (z.crawl) z.cur.timeScale = 2; }
   } else if (z.screamT > 0 || (z.screamP && z.rise <= 0 && !z.crawl)) {
@@ -331,6 +341,7 @@ function animMix(z, dt) {
     else z.play('walk', 0.3, clamp(Math.sqrt(ms / CLIPSPD.walk), 0.7, 1.9));
   }
   z.mixer.update(dt);
+  if (z.follow) { z.root.updateMatrixWorld(true); for (const f of z.follow) { if (!f.b) continue; f.b.getWorldPosition(_wa); z.root.worldToLocal(_wa); f.m.position.copy(_wa).add(f.off); } }
   // Treffer-Zucken und Schock zusätzlich auf die Animation
   const B = z.mixB;
   if (z.hitT > 0 && B.chest && z.state !== 'dead') { const k = z.hitT / 0.25; B.chest.rotateX(-k * 0.3); B.head && B.head.rotateX(-k * 0.25); }
@@ -339,11 +350,15 @@ function animMix(z, dt) {
 const _wa = new THREE.Vector3(), _wb = new THREE.Vector3();
 function mixSpheres(z) {
   const B = z.mixB, S = z.spheres, s = z.scale; z.root.updateMatrixWorld(true);
-  const at = (i, a, b, r, part) => { B[a].getWorldPosition(_wa); if (b && B[b]) { B[b].getWorldPosition(_wb); _wa.lerp(_wb, 0.5); } S[i].c.copy(_wa); S[i].r = r * s; S[i].part = part; };
+  const bk = z.C.bulk || 1;
+  const at = (i, a, b, r, part) => { B[a].getWorldPosition(_wa); if (b && B[b]) { B[b].getWorldPosition(_wb); _wa.lerp(_wb, 0.5); } S[i].c.copy(_wa); S[i].r = r * s * (part === 'head' ? 1 : bk); S[i].part = part; };
   at(0, 'head', 'top', 0.13, 'head'); at(1, 'chest', null, 0.2, 'body'); at(2, 'spine1', null, 0.17, 'body'); at(3, 'hips', null, 0.17, 'body');
   at(4, 'thL', 'knL', 0.1, 'leg'); at(5, 'thR', 'knR', 0.1, 'leg'); at(6, 'knL', 'ftL', 0.08, 'leg'); at(7, 'knR', 'ftR', 0.08, 'leg');
-  S[8].r = 0; if (z.headless) S[0].r = 0;
+  S[8].r = 0;
+  if (z.weak) { const w = z.weak; const bn = B[w.bone] || B.chest; bn.getWorldPosition(_wa); _wb.set(w.off[0], w.off[1], w.off[2] * bk).multiplyScalar(s).applyAxisAngle(_up, z.root.rotation.y); S[8].c.copy(_wa).add(_wb); S[8].r = w.r * s; S[8].part = 'weak'; }
+  if (z.headless) S[0].r = 0;
 }
+const _up = new THREE.Vector3(0, 1, 0);
 
 // ---------- Strahltest ----------
 const _oc = new THREE.Vector3();
@@ -403,8 +418,8 @@ function explosionLite(z) { FX.add.emit({ x: z.pos.x, y: z.pos.y + 1, z: z.pos.z
 
 // ---------- Erzeugen ----------
 export function spawnZombie(type, sp, hp, speedMode) {
-  const useMix = MIX.ready && (type === 'normal' || type === 'schnell');
-  const cn = useMix ? pick(MIX.chars) : null; // Männer und Frauen gemischt
+  const useMix = (MIX.ready && (type === 'normal' || type === 'schnell')) || (type === 'mutant' && MIX.C.mutant);
+  const cn = !useMix ? null : type === 'mutant' ? 'mutant' : pick(MIX.chars); // Männer und Frauen gemischt
   let z = useMix ? (ZB.mpool[cn].pop() || new MZombie(cn)) : (ZB.pool.pop() || new Zombie());
   const kind = pick(TYPES[type].kinds);
   z.setup(type, kind, sp.x + rnd(-0.8, 0.8), sp.z + rnd(-0.8, 0.8), hp, speedMode);
@@ -416,20 +431,22 @@ export function clearZombies() { for (const z of [...ZB.list]) recycle(z); ZB.al
 
 // ---------- Bosse ----------
 const BOSSDEF = {
-  koloss: { name: 'Der Koloss', scale: 2.35, hpMul: 1, speed: 2.1, armorMul: 0.3, kind: 'gepanzert', weak: { bone: 'chest', off: [0, 0.02, 0.17], r: 0.11 }, col: 0xff6a20 },
-  brut: { name: 'Die Brutmutter', scale: 2.0, hpMul: 0.9, speed: 3.0, armorMul: 0.45, kind: 'mutant', weak: { bone: 'chest', off: [0, 0.06, -0.2], r: 0.13 }, col: 0x9aff40 },
-  waechter: { name: 'Der Wächter', scale: 2.6, hpMul: 1.15, speed: 2.4, armorMul: 0.4, kind: 'verfallen', weak: { bone: 'head', off: [0, 0.2, 0], r: 0.11 }, col: 0x50c8ff },
+  koloss: { name: 'Der Koloss', scale: 2.35, mscale: 1.45, hpMul: 1, speed: 2.1, armorMul: 0.3, kind: 'gepanzert', weak: { bone: 'chest', off: [0, 0.02, 0.17], r: 0.11 }, col: 0xff6a20 },
+  brut: { name: 'Die Brutmutter', scale: 2.0, mscale: 1.3, hpMul: 0.9, speed: 3.0, armorMul: 0.45, kind: 'mutant', weak: { bone: 'chest', off: [0, 0.06, -0.2], r: 0.13 }, col: 0x9aff40 },
+  waechter: { name: 'Der Wächter', scale: 2.6, mscale: 1.5, hpMul: 1.15, speed: 2.4, armorMul: 0.4, kind: 'verfallen', weak: { bone: 'head', off: [0, 0.2, 0], r: 0.11 }, col: 0x50c8ff },
 };
 export function spawnBoss(kind, sp, hp) {
   const D = BOSSDEF[kind];
-  const z = ZB.pool.pop() || new Zombie();
+  const mz = !!MIX.C.mutant; // Boss = Mutant-Figur
+  const z = mz ? (ZB.mpool.mutant.pop() || new MZombie('mutant')) : (ZB.pool.pop() || new Zombie());
   z.setup(kind === 'brut' ? 'mutant' : 'gepanzert', D.kind, sp.x, sp.z, 1, { runChance: 0 });
+  if (mz) z.tint(D.col);
   z.T = { ...z.T, dmg: 2 }; z.dmg = 2;
-  z.scale = D.scale; z.root.scale.setScalar(D.scale); z.hp = z.maxHp = hp * D.hpMul;
+  z.scale = z.mix ? D.mscale : D.scale; z.root.scale.setScalar(z.scale); z.hp = z.maxHp = hp * D.hpMul;
   z.boss = { kind, name: D.name, armorMul: D.armorMul, atkT: 4, special: 6, weakFlash: 0, col: D.col }; z.weak = D.weak;
   z.walkSpeed = D.speed; z.running = false; z.armsUp = kind !== 'waechter'; z.rise = 1; z.armored = true;
   // Anbauten an Knochen
-  const ex = []; const B = (n) => z.bones[BI[n]];
+  const ex = []; z.follow = []; const B = (n) => z.mix ? { add: m => { z.root.add(m); z.follow.push({ m, b: zb(z, n), off: m.position.clone() }); } } : z.bones[BI[n]];
   const glow = new THREE.MeshStandardMaterial({ color: D.col, emissive: D.col, emissiveIntensity: 4, roughness: 0.3 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x3a3632, metalness: 0.9, roughness: 0.45, map: G.metalTex || null });
   if (kind === 'koloss') {
@@ -667,5 +684,5 @@ export function initZombies() {
   for (const k of Object.keys(VARIANTS)) geoFor(k);
   // Vorrat
   for (let i = 0; i < 12; i++) ZB.pool.push(new Zombie());
-  initMix(); for (const cn of MIX.chars) { ZB.mpool[cn] = []; for (let i = 0; i < 6; i++) ZB.mpool[cn].push(new MZombie(cn)); }
+  initMix(); for (const cn of Object.keys(MIX.C)) { ZB.mpool[cn] = []; for (let i = 0; i < 6; i++) ZB.mpool[cn].push(new MZombie(cn)); }
 }
