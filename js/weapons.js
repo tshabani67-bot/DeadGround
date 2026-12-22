@@ -19,8 +19,10 @@ export const WDEF = {
   repetier: { name: 'Repetiergewehr K98', cls: 'Scharfschützengewehr', dmg: 520, rpm: 50, mag: 5, res: 25, reload: 2.8, spread: 0.0005, hip: 0.06, recoil: 0.09, range: 200, pierce: 4, adsFov: 20, scope: true, headMul: 4, snd: 'sniper', bolt: true, up: 'Totenwache', price: 500 },
   rakete: { name: 'Raketenwerfer', cls: 'Schwere Spezialwaffe', dmg: 1400, rpm: 45, mag: 1, res: 8, reload: 2.6, spread: 0.002, hip: 0.01, recoil: 0.11, range: 200, rocket: true, radius: 4.5, adsFov: 55, snd: 'rocket', up: 'Weltenbrand', price: 0, slow: 0.9 },
   blitz: { name: 'Blitzwerfer', cls: 'Wunderwaffe', dmg: 4000, rpm: 85, mag: 8, res: 52, upMag: 12, upRes: 128, reload: 2.6, spread: 0, hip: 0, recoil: 0.05, range: 45, chain: 6, adsFov: 58, snd: 'zapgun', up: 'Donnergott', price: 0, wonder: true },
+  strahl: { name: 'Strahlenpistole', cls: 'Wunderwaffe', dmg: 1500, rpm: 190, mag: 20, res: 160, upMag: 40, upRes: 240, reload: 3.0, spread: 0.002, hip: 0.012, recoil: 0.035, range: 120, plasma: true, radius: 2.6, adsFov: 56, snd: 'raygun', up: 'Atomstrahler', price: 0, wonder: true, rl: 'cell' },
+  frost: { name: 'Frostkanone', cls: 'Wunderwaffe', dmg: 1100, rpm: 160, mag: 20, res: 160, upMag: 40, upRes: 240, reload: 3.2, spread: 0.002, hip: 0.012, recoil: 0.03, range: 120, plasma: true, frost: 3.5, radius: 3.2, adsFov: 56, snd: 'frostgun', up: 'Eiszeit', price: 0, wonder: true, rl: 'tank' },
 };
-export const BOX_POOL = ['mp', 'sturm', 'flinte', 'mg', 'repetier', 'revolver', 'rakete', 'blitz'];
+export const BOX_POOL = ['mp', 'sturm', 'flinte', 'mg', 'repetier', 'revolver', 'rakete', 'blitz', 'strahl', 'frost'];
 export const SKINS = [
   { id: 'militaer', name: 'Militärisch', lvl: 1 }, { id: 'dunkelstahl', name: 'Dunkelstahl', lvl: 2 }, { id: 'rost', name: 'Rost', lvl: 4 },
   { id: 'wueste', name: 'Wüste', lvl: 6 }, { id: 'schnee', name: 'Schnee', lvl: 9 }, { id: 'blutrot', name: 'Blutrot', lvl: 12 },
@@ -35,7 +37,7 @@ export function stat(w, k) {
   if (w.up) {
     if (k === 'dmg') v *= w.id === 'blitz' ? 1.6 : w.id === 'rakete' ? 1.8 : 2.2;
     if (k === 'mag') v = d.upMag ?? (w.id === 'rakete' ? 3 : Math.round(v * 1.5)); if (k === 'res') v = d.upRes ?? Math.round(v * 1.6);
-    if (k === 'rpm') v *= 1.12; if (k === 'pierce') v = (v || 1) + 1; if (k === 'chain') v = 10; if (k === 'radius') v *= 1.3;
+    if (k === 'rpm') v *= 1.12; if (k === 'pierce') v = (v || 1) + 1; if (k === 'chain') v = 10; if (k === 'radius') v *= 1.3; if (k === 'frost') v *= 1.6;
     if (k === 'reload') v *= 0.85;
   }
   return v;
@@ -239,6 +241,31 @@ function build(id, skin, up) {
     const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(60 * 3), 3));
     add(new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0xaee6ff, transparent: true, blending: THREE.AdditiveBlending })), 'arc');
   }
+  else if ((id === 'strahl' || id === 'frost') && MODELS[id === 'strahl' ? 'raygun_retro' : 'raygun_steam']) {
+    // Strahlenwaffen: „Retro ray-gun“ von Daniel Santalla / „Steampunk Raygun“ von Jacob_Schrader (beide CC-BY 4.0)
+    const src = MODELS[id === 'strahl' ? 'raygun_retro' : 'raygun_steam'];
+    const upTint = m => { m = m.clone(); m.color.lerp(new THREE.Color(0x9a6cff), 0.3); m.emissive.set(0x6a2cff); m.emissiveIntensity = m.emissiveMap ? 2.5 : 0.25; return m; };
+    const part = (n, own) => { const o = src.getObjectByName(n); if (!o) return null; const c = o.clone(true); c.traverse(m => { if (m.isMesh) { if (up) m.material = upTint(m.material); else if (own) m.material = m.material.clone(); } }); return c; };
+    const inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; g.add(inner);
+    inner.add(part('body')); const cell = part('cell', true); inner.add(cell); const ring = part('ring'); if (ring) inner.add(ring);
+    const glowM = []; cell.traverse(m => { if (m.isMesh) glowM.push(m.material); });
+    W.parts.rcell = cell; W.parts.rring = ring; W.glowM = glowM;
+    const sc = id === 'strahl' ? 0.78 : 0.82; inner.scale.setScalar(sc);
+    const V = (x, y, z) => new THREE.Vector3(x * sc, y * sc, z * sc), A = a => a.map(v => v * sc);
+    if (id === 'strahl') {
+      inner.position.copy(V(0, 0.04, -0.09));
+      W.rl = { home: cell.position.clone(), dir: new THREE.Vector3(-0.854, 0.52, 0), dist: 0.07, col: up ? [0.85, 0.45, 1] : [1, 0.65, 0.2], glow: up ? 0xb070ff : 0xffa030 };
+      W.muzzle = V(0, 0.073, -0.245); W.sightY = 0.105 * sc;
+      W.hands = { R: { p: A([0.0, -0.025, 0.035]), r: [0.55, 0, 0] }, L: { p: A([-0.02, -0.04, 0.03]), r: [0.45, 0.6, 0.25] } };
+      W.hip = [0.11, -0.12, -0.36]; W.ads = [0, -0.105 * sc - 0.02, -0.37];
+    } else {
+      inner.position.copy(V(-0.0274, 0.035, -0.08));
+      W.rl = { home: cell.position.clone(), dir: new THREE.Vector3(-1, 0, 0), dist: 0.2, ring: ring ? ring.position.clone() : null, col: up ? [0.8, 0.55, 1] : [0.55, 0.85, 1], glow: up ? 0xb070ff : 0x7fd0ff };
+      W.muzzle = V(0, 0.049, -0.265); W.sightY = 0.1 * sc;
+      W.hands = { R: { p: A([0.0, -0.025, 0.035]), r: [0.35, 0, 0] }, L: { p: A([-0.005, -0.055, -0.055]), r: [1.2, 0, 0] } };
+      W.hip = [0.11, -0.115, -0.35]; W.ads = [0, -0.1 * sc - 0.015, -0.36];
+    }
+  }
   g.traverse(o => { o.frustumCulled = false; if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   return W;
 }
@@ -439,6 +466,39 @@ function updateRockets(dt) {
     p.addScaledVector(r.v, dt); r.v.y -= dt * 0.6;
   }
 }
+// Strahlen-Geschosse (Strahlenpistole / Frostkanone)
+const plasmas = []; const plasmaMesh = {};
+function firePlasma(w) {
+  const d = WDEF[w.id]; const fr = !!d.frost; const key = w.id + (w.up ? 'u' : '');
+  if (!plasmaMesh[key]) { const col = fr ? (w.up ? 0xc8a0ff : 0x9fe0ff) : (w.up ? 0xc070ff : 0x9cff4a); const gm = new THREE.Group();
+    gm.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+    gm.add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.005, 0.7, 8).rotateX(Math.PI / 2).translate(0, 0, 0.35), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })); gm.add(tr);
+    plasmaMesh[key] = gm; }
+  const m = plasmaMesh[key].clone(); G.scene.add(m); camDir(dir); muzzleWorldPos(muzW); m.position.copy(muzW);
+  const sp = lerp(d.hip, d.spread, S.adsK); dir.x += rnd(-sp, sp); dir.y += rnd(-sp, sp); dir.z += rnd(-sp, sp); dir.normalize();
+  plasmas.push({ m, v: dir.clone().multiplyScalar(fr ? 55 : 70), t: 0, w, fr });
+}
+function updatePlasmas(dt) {
+  for (let i = plasmas.length - 1; i >= 0; i--) {
+    const r = plasmas[i]; r.t += dt; const p = r.m.position; const step = r.v.length() * dt; rdir.copy(r.v).normalize();
+    r.m.lookAt(p.x - rdir.x, p.y - rdir.y, p.z - rdir.z);
+    const col = r.fr ? (r.w.up ? [0.8, 0.6, 1] : [0.55, 0.85, 1]) : (r.w.up ? [0.8, 0.45, 1] : [0.6, 1, 0.3]);
+    FX.add.emit({ x: p.x, y: p.y, z: p.z, life: 0.12, s0: 0.25, s1: 0.05, r: col[0], g: col[1], b: col[2] });
+    if (r.fr && Math.random() < 0.5) FX.smoke.emit({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.3, 0.3), vy: rnd(-0.2, 0.2), vz: rnd(-0.3, 0.3), life: rnd(0.4, 0.8), s0: 0.1, s1: 0.4, r: 0.75, g: 0.88, b: 1, a: 0.35, drag: 2 });
+    let hitD = Math.min(rayGrid(p, rdir, step + 0.1), groundHit(p, rdir, step + 0.2)); let hz = null;
+    const zh = raycastZombies(p, rdir, step + 0.2); if (zh.length && zh[0].t < hitD) { hitD = zh[0].t; hz = zh[0]; }
+    if (hitD < step + 0.15 || r.t > 3) {
+      p.addScaledVector(rdir, Math.max(0, Math.min(hitD, step) - 0.1)); const hs = new Set(); const rad = stat(r.w, 'radius'); const dmg = stat(r.w, 'dmg'); const frz = r.fr ? stat(r.w, 'frost') : 0;
+      if (hz) { const z = hz.z || hz.zombie || hz; const res = damageZombie(z, dmg, { part: hz.part || 'body', dir: rdir, point: p, weapon: r.w.id, explo: true, frost: frz }); hs.add(z); if (res && res.killed) hs.killed = 1; }
+      for (const z of ZB.list) { if (!z.alive || hs.has(z)) continue; const d = z.pos.distanceTo(p); if (d < rad + 0.4 && losTo(p, z)) { const res = damageZombie(z, dmg * 0.6 * (1 - Math.min(0.6, d / (rad + 0.4))), { part: 'body', dir: tmpV.subVectors(z.pos, p).normalize(), point: z.pos, weapon: r.w.id, explo: true, frost: frz }); hs.add(z); if (res && res.killed) hs.killed = (hs.killed || 0) + 1; } }
+      if (r.fr) { glowPuff(p, col, 2.2, 0.5); sparks(p, 22, [0.8, 0.93, 1], 5); for (let k = 0; k < 14; k++) { const a = rnd(TAU); FX.smoke.emit({ x: p.x, y: p.y, z: p.z, vx: Math.cos(a) * rnd(1, 3), vy: rnd(0, 1.2), vz: Math.sin(a) * rnd(1, 3), life: rnd(0.8, 1.6), s0: 0.3, s1: rnd(1, 1.8), r: 0.78, g: 0.9, b: 1, a: 0.5, drag: 2.5 }); } G.sfx && G.sfx('freeze', p, 1); }
+      else { glowPuff(p, col, 2.0, 0.45); sparks(p, 18, col, 6); explosion(p, rad * 0.55, col); G.sfx && G.sfx('zap', p, 0.8); }
+      GAME.onShotResult(hs); G.scene.remove(r.m); plasmas.splice(i, 1); continue;
+    }
+    p.addScaledVector(r.v, dt);
+  }
+}
 // Kettenblitz
 function fireChain(w) {
   const cam = G.camera.position; camDir(dir); muzzleWorldPos(muzW);
@@ -464,17 +524,18 @@ function doFire(w) {
   const hs = new Set();
   const proj = mods.doubleShot ? 2 : 1;
   if (d.rocket) { fireRocket(w); if (proj > 1) setTimeout(() => fireRocket(w), 70); }
+  else if (d.plasma) { firePlasma(w); if (proj > 1) setTimeout(() => firePlasma(w), 70); }
   else if (d.chain) { const h1 = fireChain(w); h1.forEach(z => hs.add(z)); hs.killed = h1.killed || 0; if (proj > 1) { const h2 = fireChain(w); h2.forEach(z => hs.add(z)); hs.killed += h2.killed || 0; } }
   else for (let p = 0; p < proj; p++) for (let i = 0; i < (d.pellets || 1); i++) hitscan(w, d, spread + (p > 0 ? 0.004 : 0), hs, i < 3);
-  if (!d.rocket) GAME.onShotResult(hs);
+  if (!d.rocket && !d.plasma) GAME.onShotResult(hs);
   const rk = stat(w, 'recoil') * (1 - S.adsK * 0.4);
   P.kickP += rk * rnd(0.7, 1); P.kickY += rk * rnd(-0.35, 0.35); S.rec = Math.min(1.4, S.rec + 1); S.recRot += rk * 4; S.burst = Math.min(4, S.burst + 1);
   P.pitch += rk * 0.3; P.shake = Math.max(P.shake, d.rocket ? 0.6 : d.pellets ? 0.35 : 0.12);
   S.flashT = 0.05; flash.rotation.z = rnd(TAU); flash.scale.setScalar(rnd(0.8, 1.2) * (d.pellets || d.rocket ? 1.6 : 1));
-  muzzleWorld(muzzleWorldPos(muzW), d.chain ? 0.6 : 1); FX.flashLight.color.set(d.chain ? 0x7cc8ff : 0xffb060);
+  muzzleWorld(muzzleWorldPos(muzW), d.chain ? 0.6 : 1); FX.flashLight.color.set(d.chain ? 0x7cc8ff : d.frost ? 0x9fe0ff : d.plasma ? 0x9cff4a : 0xffb060);
   G.sfx && G.sfx(d.snd, null, 1, w.up);
   if (d.bolt) S.boltT = 0.0001; if (w.id === 'flinte') S.pumpT = 0.0001;
-  if (!d.rocket && !d.chain) ejectShell();
+  if (!d.rocket && !d.chain && !d.plasma) ejectShell();
   G.noise = 1;
 }
 function ejectShell() {
@@ -487,7 +548,7 @@ function startReload() {
   const w = cur(); if (!w || S.reloading || w.res <= 0 || w.mag >= stat(w, 'mag')) return;
   S.reloading = true; S.reloadT = 0; S.reloadDur = stat(w, 'reload') * (gameMods().reloadMul || 1); S.inSnd = false;
   if (WDEF[w.id].shell) S.reloadDur = 0.55;
-  G.sfx && G.sfx('reload_out');
+  S.rlStep = 0; G.sfx && G.sfx(WDEF[w.id].rl ? 'cell_out' : 'reload_out');
 }
 function finishReload() {
   const w = cur(); const d = WDEF[w.id];
@@ -506,6 +567,8 @@ function meleeHit() {
 }
 
 // ---------- Aktualisierung ----------
+const tmpV3 = new THREE.Vector3();
+function ev2(k, at, n, fn) { if (k >= at && (S.rlStep || 0) < n) { S.rlStep = n; fn(); } }
 const hipV = new THREE.Vector3(), adsV = new THREE.Vector3(), posV = new THREE.Vector3(), eul = new THREE.Euler(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const wristR = new THREE.Vector3(), wristL = new THREE.Vector3(), shR = new THREE.Vector3(0.24, -0.38, 0.22), shL = new THREE.Vector3(-0.26, -0.4, 0.16), lp = new THREE.Vector3(), mp = new THREE.Vector3();
 export function updateWeapons(dt) {
@@ -550,11 +613,11 @@ export function updateWeapons(dt) {
   S.emptyClick -= dt;
   S.triggerHeld = I.fire;
   if (!I.fire) S.burst = Math.max(0, S.burst - dt * 8);
-  if (S.reloading) { S.reloadT += dt; const k = S.reloadT / S.reloadDur; if (!d.shell && k > 0.55 && !S.inSnd) { S.inSnd = true; G.sfx && G.sfx('reload_in'); } if (k >= 1) finishReload(); }
+  if (S.reloading) { S.reloadT += dt; const k = S.reloadT / S.reloadDur; if (!d.shell && !d.rl && k > 0.55 && !S.inSnd) { S.inSnd = true; G.sfx && G.sfx('reload_in'); } if (k >= 1) finishReload(); }
   if (S.boltT > 0) { S.boltT += dt; if (S.boltT > 0.12 && !S.boltSnd) { S.boltSnd = true; G.sfx && G.sfx('bolt'); } if (S.boltT > 0.85) { S.boltT = 0; S.boltSnd = false; } }
   if (S.pumpT > 0) { S.pumpT += dt; if (S.pumpT > 0.1 && !S.pumpSnd) { S.pumpSnd = true; G.sfx && G.sfx('pump'); } if (S.pumpT > 0.55) { S.pumpT = 0; S.pumpSnd = false; } }
   if (S.inspectT > 0) { S.inspectT -= dt; if (I.ads || I.fire || P.sprinting) S.inspectT = 0; }
-  updateRockets(dt);
+  updateRockets(dt); updatePlasmas(dt);
   S.scopeK = d.scope ? clamp((S.adsK - 0.75) * 4, 0, 1) : 0; G.scopeK = S.scopeK;
   G.hideVM = S.scopeK > 0.95;
   const fovT = lerp(G.settings.fov, d.adsFov, S.adsK) + S.sprintK * 6;
@@ -606,12 +669,40 @@ export function updateWeapons(dt) {
     else if (w.id === 'rakete') W.parts.mag.visible = w.mag > 0 || (S.reloading && S.reloadT / S.reloadDur > 0.6);
     else W.parts.mag.visible = !(S.reloading && !d.shell && magOff > 1.6);
   }
+  // Besonderes Nachladen der Strahlenwaffen
+  let rlHand = null;
+  if (W.rl) {
+    const R = W.rl, c = W.parts.rcell; const k = S.reloading ? S.reloadT / S.reloadDur : 1; let out = 0, fall = 0, vis = true, glow = 0;
+    if (S.reloading) {
+      if (k < 0.12) out = 0; else if (k < 0.3) out = smooth((k - 0.12) / 0.18); else if (k < 0.42) { out = 1; fall = (k - 0.3) / 0.12; } else if (k < 0.55) vis = false; else if (k < 0.75) { out = 1 - smooth((k - 0.55) / 0.2); glow = (k - 0.55) / 0.2; } else glow = 1 - (k - 0.75) / 0.25 * 0.6;
+      const st = S.rlStep || 0; const ev = (n, fn) => { if (st < n) { S.rlStep = n; fn(); } };
+      const wp = () => { c.getWorldPosition(tmpV2); return tmpV2.applyMatrix4(G.camera.matrixWorld); };
+      if (d.frost) {
+        ev(1, () => { G.sfx && G.sfx('steam'); });
+        if (k > 0.05 && k < 0.4 && Math.random() < 0.7) { const p = wp(); FX.smoke.emit({ x: p.x, y: p.y + 0.05, z: p.z, vx: rnd(-0.4, 0.4), vy: rnd(0.6, 1.4), vz: rnd(-0.4, 0.4), life: rnd(0.6, 1.1), s0: 0.06, s1: rnd(0.3, 0.5), r: 0.9, g: 0.94, b: 1, a: 0.45, drag: 1.5 }); }
+        ev2(k, 0.3, 2, () => G.sfx && G.sfx('cell_out')); ev2(k, 0.72, 3, () => { G.sfx && G.sfx('reload_in'); G.sfx && G.sfx('charge'); });
+        ev2(k, 0.88, 4, () => { G.sfx && G.sfx('bolt'); const p = wp(); sparks(p, 8, R.col, 2); });
+      } else {
+        ev2(k, 0.3, 2, () => { const p = wp(); sparks(p, 10, R.col, 3); G.sfx && G.sfx('zap', null, 0.5); });
+        ev2(k, 0.72, 3, () => { G.sfx && G.sfx('reload_in'); G.sfx && G.sfx('charge'); });
+        if (k > 0.75 && Math.random() < 0.25) { muzzleWorldPos(muzW); bolt(muzW, tmpV.copy(muzW).add(tmpV3.set(rnd(-0.08, 0.08), rnd(-0.06, 0.08), rnd(-0.08, 0.08))), 0.08, R.col, 0.5, 1); }
+      }
+      if (R.ring && W.parts.rring) { const rr = W.parts.rring; const pk = k < 0.1 ? smooth(k / 0.1) : k < 0.8 ? 1 : k < 0.88 ? 1 - smooth((k - 0.8) / 0.08) : 0; rr.position.copy(R.ring); rr.position.x -= pk * 0.035; }
+    } else if (R.ring && W.parts.rring) W.parts.rring.position.copy(R.ring);
+    c.visible = vis; c.position.copy(R.home).addScaledVector(R.dir, out * R.dist); c.rotation.set(0, 0, 0);
+    if (fall > 0) { c.position.y -= fall * fall * 0.25; c.position.z += fall * 0.05; c.rotation.z = fall * 2.5; c.rotation.x = fall * 1.2; }
+    const pulse = (S.reloading ? glow : 0) * (0.7 + Math.sin(t * 30) * 0.3);
+    for (const m of W.glowM) { m.userData.e0 ??= m.emissiveIntensity; m.userData.c0 ??= m.emissive.getHex(); if (pulse > 0.01) { m.emissive.setHex(R.glow); m.emissiveIntensity = m.userData.e0 + pulse * 1.6; } else { m.emissive.setHex(m.userData.c0); m.emissiveIntensity = m.userData.e0; } }
+    if (S.reloading && vis && k > 0.1 && k < 0.8) { c.updateMatrixWorld(true); c.getWorldPosition(mp); holder.worldToLocal(mp); rlHand = mp; }
+    if (S.reloading && pulse > 0.05) { c.getWorldPosition(tmpV3); vmLight.color.setHex(R.glow); vmLight.position.copy(tmpV3); }
+  }
   // Hände
   const HR = W.hands.R, HL = W.hands.L;
   holder.getWorldQuaternion(q2);
   handR.position.fromArray(HR.p).applyMatrix4(holder.matrixWorld); q.setFromEuler(eul.set(HR.r[0], HR.r[1], HR.r[2])); handR.quaternion.copy(q2).multiply(q);
   lp.fromArray(HL.p);
   if (handLK > 0 && W.parts.mag) { mp.copy(W.parts.mag.position); mp.y -= 0.06; mp.x -= 0.02; lp.lerp(mp, smooth(handLK)); }
+  if (W.rl && S.reloading) { const k = S.reloadT / S.reloadDur; const hk = k < 0.1 ? k / 0.1 : k > 0.85 ? Math.max(0, 1 - (k - 0.85) / 0.15) : 1; if (rlHand) { tmpV3.copy(rlHand); tmpV3.x -= 0.035; tmpV3.y -= 0.02; lp.lerp(tmpV3, smooth(hk)); } else lp.set(-0.12, -0.2, 0.05); }
   if (S.reloading && d.shell) { const k = Math.sin(clamp(S.reloadT / S.reloadDur, 0, 1) * Math.PI); lp.set(lerp(HL.p[0], -0.02, k), lerp(HL.p[1], -0.06, k), lerp(HL.p[2], 0.0, k)); }
   if (W.parts.pump) lp.z += W.parts.pump.position.z;
   handL.position.copy(lp).applyMatrix4(holder.matrixWorld); q.setFromEuler(eul.set(HL.r[0], HL.r[1], HL.r[2])); handL.quaternion.copy(q2).multiply(q);
@@ -627,7 +718,8 @@ export function updateWeapons(dt) {
     knifeHand.getWorldQuaternion(q); knifeHand.getWorldPosition(tmpV2);
     tmpV.copy(knifeHand.userData.wrist).applyQuaternion(q).add(tmpV2); placeArm(knifeArm, tmpV, shR);
   }
-  S.flashT -= dt; flash.visible = S.flashT > 0 && !d.chain; vmLight.intensity = S.flashT > 0 ? 4 : 0;
+  S.flashT -= dt; flash.visible = S.flashT > 0 && !d.chain && !d.plasma; vmLight.intensity = S.flashT > 0 ? 4 : 0;
+  if (W.rl && S.reloading) { const k = S.reloadT / S.reloadDur; if (k > 0.55) vmLight.intensity = Math.max(vmLight.intensity, (1 - Math.abs(k - 0.75) * 4) * 0.6); } else vmLight.color.setHex(0xffb060), (VM && vmLight.position.copy(VM.muzzle));
   for (const s of shells) { if (s.t <= 0) continue; s.t -= dt; s.v.y -= dt * 6; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; if (s.t <= 0 || s.m.position.y < -0.8) { s.m.visible = false; s.t = 0; } }
   animateSkins(t);
   const wk = G.weather; vmHemi.intensity = 0.6 + (wk ? wk.flashNow * 2 : 0); vmDir.intensity = 1.2 * (1 - (wk ? wk.indoorK : 0) * 0.5);

@@ -214,13 +214,13 @@ function placeBox(i) {
 }
 function useBox() {
   const r = R();
-  if (BOX.state === 'ready') { giveWeapon(BOX.weapon); if (BOX.weapon === 'blitz') achieve('wunder'); BOX.state = 'closing'; BOX.t = 0; BOX.show.clear(); G.sfx('buy'); return; }
+  if (BOX.state === 'ready') { giveWeapon(BOX.weapon); if (WDEF[BOX.weapon].wonder) achieve('wunder'); BOX.state = 'closing'; BOX.t = 0; BOX.show.clear(); G.sfx('buy'); return; }
   if (BOX.state !== 'idle') return;
   if (r.gold < 950) { G.sfx('deny'); G.ui.toast('Nicht genug Gold'); return; }
   r.gold -= 950; G.ui.goldPop(-950); BOX.uses++;
   // faire Auswahl: keine Waffe, die man schon trägt; Wunderwaffe & Rakete seltener
   const pool = BOX_POOL.filter(id => !hasWeapon(id));
-  const weights = pool.map(id => id === 'blitz' ? 0.5 : id === 'rakete' ? 0.7 : 1);
+  const weights = pool.map(id => WDEF[id].wonder ? 0.5 : id === 'rakete' ? 0.7 : 1);
   let s = weights.reduce((a, b) => a + b, 0) * Math.random(); let pickId = pool[0];
   for (let i = 0; i < pool.length; i++) { s -= weights[i]; if (s <= 0) { pickId = pool[i]; break; } }
   // Umzug (Pech): ab 4 Nutzungen 1/10, Gold zurück

@@ -231,7 +231,7 @@ class Zombie {
     this.scale = T.scale * rnd(0.95, 1.06); this.root.scale.setScalar(this.scale);
     this.pos.set(x, groundAt(x, z), z); this.root.position.copy(this.pos); this.root.rotation.set(0, rnd(TAU), 0);
     this.hp = this.maxHp = hp * T.hp; this.alive = true; this.dead = 0; this.rise = 1; this.state = 'rise'; this.phase = rnd(TAU);
-    this.crawl = false; this.legDmg = 0; this.headless = false; this.attackT = 0; this.attackCd = 0; this.hitT = 0; this.hitDir = 0; this.stun = 0; this.shock = 0;
+    this.crawl = false; this.legDmg = 0; this.headless = false; this.attackT = 0; this.attackCd = 0; this.hitT = 0; this.hitDir = 0; this.stun = 0; this.shock = 0; this.frost = 0;
     this.armored = !!T.armored; this.dmg = T.dmg; this.boss = null; this.weak = null;
     // Tempo je nach Runde
     const r = speedMode;
@@ -390,6 +390,7 @@ export function damageZombie(z, dmg, info) {
   if (GAME.instaKill && !z.boss) mul = 999;
   const dd = dmg * mul; z.hp -= dd; z.hitT = 0.25; z.hitDir = info.dir ? Math.atan2(info.dir.x, info.dir.z) : 0;
   if (info.shock) z.shock = 1.2;
+  if (info.frost) { z.frost = Math.max(z.frost || 0, info.frost); }
   if (info.part === 'leg') z.legDmg += dd;
   const bc = z.type === 'mutant' || z.boss?.kind === 'brut' ? [0.3, 0.35, 0.05] : [0.42, 0.02, 0.03];
   if (info.point) { if (z.armored && info.part !== 'head' && !z.boss) sparks(info.point, 6, [1, 0.8, 0.5], 3); else bloodHit(info.point, info.dir || tmpV.set(0, 0, 1), info.part === 'head' ? 1.5 : 1, bc); }
@@ -587,6 +588,7 @@ export function updateZombies(dt) {
     const far = z.dCam > 40 * 40; z.lodSkip = far ? (z.lodSkip + 1) % 2 : 0;
     if (z.rise > 0) { z.rise -= dt / (z.boss ? 2.5 : 1.5); if (Math.random() < 0.3) dustBurst(z.pos, 1, z.boss ? 2 : 0.6); if (z.rise < 0) z.rise = 0; z.moveSpeed = 0; animate(z, dt); z.root.position.copy(z.pos); if (z.mix) { z.root.position.y -= (1 - smooth(1 - z.rise)) * 1.7 * z.scale; updateSpheres(z); } continue; }
     z.hitT = Math.max(0, z.hitT - dt); z.shock = Math.max(0, z.shock - dt); z.attackCd -= dt;
+    if (z.frost > 0) { z.frost -= dt; if (Math.random() < 0.15 && z.spheres[1].c) glowPuff(z.spheres[1].c, [0.6, 0.85, 1], 0.5 * z.scale, 0.5); }
     if (z.stun > 0) z.stun -= dt;
     toP.set(pp.x - z.pos.x, 0, pp.z - z.pos.z); const dP = toP.length(); toP.divideScalar(dP || 1);
     const yDiff = Math.abs(pp.y - z.pos.y);
@@ -608,7 +610,7 @@ export function updateZombies(dt) {
     // Tempo
     let sp = z.crawl ? 0.7 : z.running ? z.runSpeed : z.walkSpeed;
     if (GAME.roundSpeedMul) sp *= GAME.roundSpeedMul;
-    if (z.stun > 0 || z.attackT > 0) sp *= 0.25; if (z.shock > 0) sp *= 0.2;
+    if (z.stun > 0 || z.attackT > 0) sp *= 0.25; if (z.shock > 0) sp *= 0.2; if (z.frost > 0) sp *= 0.25;
     if (dP < (z.boss ? 1.6 : 0.85) * z.scale * 0.8) sp = 0;
     if (P.down && dP < 3) sp *= 0.3;
     z.speedK = sp / 4;

@@ -36,6 +36,12 @@ function buildSounds() {
   B.shotgun = gun(0.9, 0.45, 0.03, 14, 70, 1.6, 0.9); B.sniper = gun(1.4, 0.6, 0.02, 10, 60, 1.6, 1);
   B.rocket = mk(1.0, (t, st) => { const f = 0.02 + t * 0.1; return lp(st, f, noise()) * env(t, 0.02, 3) + Math.sin(2 * Math.PI * 70 * t) * Math.exp(-t * 15) * 0.8; });
   B.zapgun = mk(0.7, (t, st) => { st.p = (st.p || 0) + (300 + Math.sin(t * 90) * 200 + noise() * 400) / SR; const saw = (st.p % 1) * 2 - 1; const cr = Math.random() < 0.08 ? noise() : 0; return (saw * 0.6 + cr) * env(t, 0.005, 6); });
+  B.raygun = mk(0.45, (t, st) => { const f = 2200 * Math.exp(-t * 9) + 180; st.p = (st.p || 0) + f / SR; const sq = Math.sign(Math.sin(2 * Math.PI * st.p)) * 0.35 + Math.sin(2 * Math.PI * st.p * 1.01) * 0.5; return (sq + lp(st, 0.2, noise()) * 0.25) * env(t, 0.003, 7); });
+  B.frostgun = mk(0.6, (t, st) => { const h = noise() - lp(st, 0.25, noise()); const c = Math.sin(2 * Math.PI * (2600 + Math.sin(t * 60) * 300) * t) * 0.25 + Math.sin(2 * Math.PI * 3900 * t) * 0.12; st.p = (st.p || 0) + (900 * Math.exp(-t * 6) + 120) / SR; return (h * 0.55 + c + Math.sin(2 * Math.PI * st.p) * 0.4) * env(t, 0.004, 6); });
+  B.freeze = mk(0.7, (t, st) => { let s = 0; if (Math.random() < 0.05 * Math.exp(-t * 4)) s = noise(); return (bp(st, 'f', noise(), 4200, 4) * 0.6 + s * 0.5 + Math.sin(2 * Math.PI * 3100 * t) * 0.15) * env(t, 0.003, 5); });
+  B.steam = mk(0.9, (t, st) => bp(st, 's', noise(), 3200, 1.2) * env(t, 0.01, 3.5) * 1.1);
+  B.charge = mk(0.75, (t, st) => { const f = 180 + t * t * 2400; st.p = (st.p || 0) + f / SR; return (Math.sin(2 * Math.PI * st.p) * 0.5 + Math.sign(Math.sin(2 * Math.PI * st.p * 0.5)) * 0.15) * (0.6 + 0.4 * Math.sin(t * 70)) * Math.min(1, t * 8) * (t > 0.65 ? Math.max(0, 1 - (t - 0.65) * 10) : 1) * 0.7; });
+  B.cell_out = clicks([0, 0.07], 0.3, 700, 45);
   B.explosion = mk(2.4, (t, st) => lp(st, 0.03 + 0.15 * Math.exp(-t * 4), noise()) * env(t, 0.003, 2.2) * 1.4 + Math.sin(2 * Math.PI * 45 * t * (1 - t * 0.2)) * Math.exp(-t * 6));
   B.zap = mk(0.35, (t, st) => (Math.random() < 0.3 ? noise() : 0) * env(t, 0.002, 10) + bp(st, 'z', noise(), 3000, 3) * env(t, 0.002, 14));
   B.thunder = mk(4.5, (t, st) => { const rum = lp(st, 0.012, noise()) * (0.6 + 0.4 * Math.sin(t * 7 + Math.sin(t * 3) * 3)); const crack = t < 0.3 ? lp(st, 0.3, noise(), 'c') * Math.exp(-t * 12) : 0; return (rum * env(t, 0.15, 0.9) * 2 + crack); });
