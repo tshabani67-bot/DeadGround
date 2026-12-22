@@ -154,6 +154,14 @@ function build(id, skin, up) {
     W.muzzle = new THREE.Vector3(0, 0.045, -0.21); W.sightY = 0.064;
     W.hands = { R: { p: [0.003, -0.025, 0.05], r: [0.4, 0, 0] }, L: { p: [-0.022, -0.04, 0.045], r: [0.4, 0.6, 0.25] } };
     W.hip = [0.11, -0.115, -0.32]; W.ads = [0, -0.064, -0.33];
+  } else if (id === 'mp' && MODELS.mp40) {
+    // MP40: „WW2 German MP40“ von Tactical_Gamer (Tactical_Beard), CC-BY 4.0
+    const src = MODELS.mp40; const sc = 0.8;
+    const wrap = n => { const w = new THREE.Group(); const t = new THREE.Group(); t.rotation.y = Math.PI / 2; t.scale.setScalar(sc); t.position.set(0, -0.02, -0.003); const o = src.getObjectByName(n).clone(true); o.traverse(m => { if (m.isMesh) m.material = S(m.material); }); t.add(o); w.add(t); g.add(w); return w; };
+    wrap('body'); const mw = wrap('mag'); W.parts.mag = mw; W.magHome = mw.position.clone(); W.parts.bolt = wrap('bolt');
+    W.muzzle = new THREE.Vector3(0, 0.04, -0.255); W.sightY = 0.058;
+    W.hands = { R: { p: [0.003, -0.035, 0.085], r: [0.35, 0, 0] }, L: { p: [-0.004, -0.03, -0.1], r: [0.15, 0.3, 0.1] } };
+    W.hip = [0.11, -0.11, -0.3]; W.ads = [0, -0.058, -0.29];
   } else if (id === 'mp') {
     add(tube(0.02, 0.02, 0.12, -0.17, sk, 0, 0.03, 18));
     add(tube(0.011, 0.011, -0.17, -0.33, st, 0, 0.03, 12)); add(tube(0.014, 0.014, -0.17, -0.22, MAT.dark, 0, 0.026, 12));
