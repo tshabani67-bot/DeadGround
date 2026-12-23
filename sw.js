@@ -1,12 +1,12 @@
 // Dead Ground – Offline-Cache. Spiel-Code und Seite werden immer frisch geladen, große Dateien kommen aus dem Cache.
-// Jede neue Version (20261223-0734) löscht alle alten Zwischenspeicher.
-const V = 'dg-20261223-0734';
+// Jede neue Version (20261223-1025) löscht den alten Code; Grafik und Modelle bleiben, solange sie sich nicht geändert haben.
+const V = 'dg-20261223-1025', A = 'dg-daten-38e9bbb488';
 self.addEventListener('install', e => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== A).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   const big = /\/(assets|lib|icons)\//.test(u.pathname);
   e.respondWith(big
-    ? caches.open(V).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; })))
+    ? caches.open(A).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; })))
     : fetch(e.request, { cache: 'no-store' }).then(r => { if (r.ok) { const cl = r.clone(); caches.open(V).then(c => c.put(e.request, cl)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
